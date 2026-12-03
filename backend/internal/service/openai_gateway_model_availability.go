@@ -62,7 +62,14 @@ func (s *OpenAIGatewayService) DiagnoseModelAvailabilityForPlatform(
 		// mapping must match.
 		if accounts[i].IsModelSupported(requestedModel) {
 			diag.HasModelSupport = true
-			return diag
+			seconds := ceilRetryAfterSeconds(accountCooldownRemaining(ctx, &accounts[i], requestedModel), DownstreamRetryAfterMaxSeconds(s.cfg))
+			if seconds == 0 {
+				diag.RetryAfterSeconds = 0
+				return diag
+			}
+			if diag.RetryAfterSeconds == 0 || seconds < diag.RetryAfterSeconds {
+				diag.RetryAfterSeconds = seconds
+			}
 		}
 	}
 	return diag

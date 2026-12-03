@@ -704,9 +704,9 @@ function generateOpenAIFiles(baseUrl: string, apiKey: string): FileConfig[] {
 model = ${JSON.stringify(codexOptions.value.model.trim() || OPENAI_CC_SWITCH_CODEX_MODEL)}
 web_search = "live"
 model_reasoning_effort = "xhigh"
-disable_response_storage = true
-${codexModelCatalogConfig()}network_access = "enabled"
-windows_wsl_setup_acknowledged = true
+${codexModelCatalogConfig()}
+[sandbox_workspace_write]
+network_access = true
 
 [model_providers.OpenAI]
 name = "OpenAI"
@@ -938,9 +938,6 @@ model = "grok-4.5"
 # review_model = "grok-4.5"
 # model_reasoning_effort = "medium"
 # model_context_window = 500000
-# disable_response_storage = true
-# network_access = "enabled"
-# windows_wsl_setup_acknowledged = true
 
 [model_providers.easysub2api]
 name = "EasySub2api Grok"

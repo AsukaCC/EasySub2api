@@ -735,14 +735,17 @@ describe('admin UsageView model audit export', () => {
 		const headers = aoaToSheet.mock.calls[0][0][0]
 		expect(headers).toContain('Billed Points')
 		expect(headers).toContain('Standard Cost (USD)')
-		expect(headers.slice(4, 8)).toEqual([
+		const modelColumn = headers.indexOf('Requested model')
+		expect(headers.slice(modelColumn, modelColumn + 4)).toEqual([
 			'Requested model',
 			'Sent upstream model',
 			'Upstream response model',
 			'Upstream model mismatch',
 		])
 		const row = sheetAddAoa.mock.calls[0][1][0]
-		expect(row.slice(4, 8)).toEqual(['gpt-5.6-sol', 'gpt-5.5', 'gpt-5.4', 'Yes'])
+		expect(row.slice(modelColumn, modelColumn + 4)).toEqual(['gpt-5.6-sol', 'gpt-5.5', 'gpt-5.4', 'Yes'])
+		expect(typeof row[headers.indexOf('usage.imageInputCost')]).toBe('number')
+		expect(typeof row[headers.indexOf('usage.imageOutputCost')]).toBe('number')
 		expect(saveAs).toHaveBeenCalledTimes(1)
 	})
 })

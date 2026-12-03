@@ -1,9 +1,11 @@
 package service
 
 func (s *BillingService) initCurrentGeminiAndQwenPricing() {
-	s.fallbackPrices["gemini-4-carbon"] = &ModelPricing{
-		InputPricePerToken: 2e-6, OutputPricePerToken: 10e-6, CacheReadPricePerToken: 0.1e-6,
-		InputPricePerTokenPriority: 3.6e-6, OutputPricePerTokenPriority: 18e-6, CacheReadPricePerTokenPriority: 0.18e-6,
+	for _, model := range []string{"gemini-4-argon", "gemini-4-carbon"} {
+		s.fallbackPrices[model] = &ModelPricing{
+			InputPricePerToken: 4e-6, OutputPricePerToken: 20e-6, CacheReadPricePerToken: 0.2e-6,
+			InputPricePerTokenPriority: 7.2e-6, OutputPricePerTokenPriority: 36e-6, CacheReadPricePerTokenPriority: 0.36e-6,
+		}
 	}
 	s.fallbackPrices["gemini-4-hydrogen"] = &ModelPricing{
 		InputPricePerToken: 1.5e-6, OutputPricePerToken: 7.5e-6, CacheReadPricePerToken: 0.075e-6,

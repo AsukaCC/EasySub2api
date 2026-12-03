@@ -79,6 +79,24 @@ var instructionsGPT52 string
 //go:embed instructions_gpt5_5.txt
 var instructionsGPT55 string
 
+//go:embed instructions_gpt5_6.txt
+var instructionsGPT56 string
+
+//go:embed instructions_gpt6_astra.txt
+var instructionsGPT6Astra string
+
+//go:embed instructions_gpt6_sol.txt
+var instructionsGPT6Sol string
+
+//go:embed instructions_gpt6_luna.txt
+var instructionsGPT6Luna string
+
+//go:embed codex_gpt62_sol.json
+var codexGPT62SolMetadata []byte
+
+//go:embed codex_gpt62_astra.json
+var codexGPT62AstraMetadata []byte
+
 // CodexGPT61SolMetadata is the official descriptor bundled by upstream v0.2.11
 // from openai/codex b1e72963c3b71a9265a551e54beff078384efed9.
 //
@@ -123,14 +141,26 @@ func latestCodexInstructions() string {
 //
 // 任一专用 prompt 意外为空时回退链最终落到 DefaultInstructions，保证返回非空。
 func CodexBaseInstructionsForModel(model string) string {
-	m := strings.ToLower(strings.TrimSpace(model))
+	m := CanonicalizeOpenAIModelAliasSpelling(model)
 	switch {
+	case GPT62BaseModel(model) == "gpt-6.2-sol":
+		return codexInstructionsTemplate(codexGPT62SolMetadata)
+	case GPT62BaseModel(model) == "gpt-6.2-astra":
+		return codexInstructionsTemplate(codexGPT62AstraMetadata)
 	case IsGPT61SolModelSpelling(model):
 		return codexInstructionsTemplate(CodexGPT61SolMetadata)
 	case IsGPT61TerraModelSpelling(model):
 		return codexInstructionsTemplate(CodexGPT61TerraMetadata)
 	case strings.Contains(m, "codex"):
 		return DefaultInstructions
+	case strings.HasPrefix(m, "gpt-5.6"):
+		return instructionsGPT56
+	case m == "gpt-6" || m == "gpt-6-astra" || strings.HasPrefix(m, "gpt-6-astra-"):
+		return instructionsGPT6Astra
+	case m == "gpt-6-sol" || strings.HasPrefix(m, "gpt-6-sol-"):
+		return instructionsGPT6Sol
+	case m == "gpt-6-luna" || strings.HasPrefix(m, "gpt-6-luna-"):
+		return instructionsGPT6Luna
 	case strings.HasPrefix(m, "gpt-5.2"):
 		if v := strings.TrimSpace(instructionsGPT52); v != "" {
 			return instructionsGPT52

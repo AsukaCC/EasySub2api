@@ -156,8 +156,8 @@ type UsageProgress struct {
 }
 
 type AntigravityModelQuota struct {
-	Utilization int    `json:"utilization"`
-	ResetTime   string `json:"reset_time"`
+	Utilization float64 `json:"utilization"`
+	ResetTime   string  `json:"reset_time"`
 }
 
 type AntigravityModelDetail struct {

@@ -142,8 +142,22 @@ func AnthropicToResponsesResponse(resp *AnthropicResponse) *ResponsesResponse {
 			CachedTokens: resp.Usage.CacheReadInputTokens,
 		}
 	}
+	if details := resp.Usage.OutputTokensDetails; details != nil {
+		out.Usage.OutputTokensDetails = responsesReasoningTokensDetails(details.ThinkingTokens, resp.Usage.OutputTokens)
+	}
 
 	return out
+}
+
+// responsesReasoningTokensDetails reports Anthropic thinking tokens as
+// Responses reasoning_tokens, bounded by the output total they belong to.
+// Returns nil when there is nothing to report.
+func responsesReasoningTokensDetails(thinkingTokens, outputTokens int) *ResponsesOutputTokensDetails {
+	reasoningTokens := min(max(thinkingTokens, 0), max(outputTokens, 0))
+	if reasoningTokens == 0 {
+		return nil
+	}
+	return &ResponsesOutputTokensDetails{ReasoningTokens: reasoningTokens}
 }
 
 // anthropicStopReasonToResponsesStatus maps Anthropic stop_reason to Responses status.
@@ -628,6 +642,9 @@ func makeResponsesCompletedEvent(
 		usage.InputTokensDetails = &ResponsesInputTokensDetails{
 			CachedTokens: state.CacheReadInputTokens,
 		}
+	}
+	if details := state.OutputTokensDetails; details != nil {
+		usage.OutputTokensDetails = responsesReasoningTokensDetails(details.ThinkingTokens, state.OutputTokens)
 	}
 
 	eventType := "response.completed"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { getTooltipPosition } from '@/utils/floatingPanel'
 
 const { t } = useI18n()
 
@@ -17,6 +18,8 @@ const show = ref(false)
 const triggerRef = useTemplateRef<HTMLElement>('trigger')
 const tooltipRef = useTemplateRef<HTMLElement>('tooltip')
 const tooltipStyle = ref({ top: '0px', left: '0px' })
+const arrowLeft = ref('50%')
+const placeBelow = ref(false)
 const tooltipZIndex = computed(() => {
   const trigger = triggerRef.value
   if (trigger?.closest('.modal-overlay, [role="dialog"]')) {
@@ -86,12 +89,13 @@ function onViewportChange() {
 
 function updatePosition() {
   const el = triggerRef.value
-  if (!el) return
+  const tip = tooltipRef.value
+  if (!el || !tip) return
   const rect = el.getBoundingClientRect()
-  tooltipStyle.value = {
-    top: `${rect.top}px`,
-    left: `${rect.left + rect.width / 2}px`,
-  }
+  const { left, top } = getTooltipPosition(rect, tip.getBoundingClientRect(), document.documentElement.clientWidth || window.innerWidth, window.innerHeight)
+  tooltipStyle.value = { top: `${top}px`, left: `${left}px` }
+  arrowLeft.value = `${rect.left + rect.width / 2 - left}px`
+  placeBelow.value = top >= rect.bottom
 }
 
 onMounted(() => {
@@ -147,7 +151,7 @@ onBeforeUnmount(() => {
           'help-tooltip-popover glass-popover',
           props.widthClass,
         ]"
-        :style="{ top: `calc(${tooltipStyle.top} - 8px)`, left: tooltipStyle.left, zIndex: tooltipZIndex }"
+        :style="{ ...tooltipStyle, zIndex: tooltipZIndex }"
       >
         <button
           v-if="props.trigger === 'click'"
@@ -161,7 +165,7 @@ onBeforeUnmount(() => {
           </svg>
         </button>
         <slot>{{ content }}</slot>
-        <div class="help-tooltip-popover__arrow"></div>
+        <div class="help-tooltip-popover__arrow" :class="{ 'is-below': placeBelow }" :style="{ left: arrowLeft }"></div>
       </div>
     </Teleport>
   </div>
@@ -201,7 +205,7 @@ onBeforeUnmount(() => {
   color: var(--color-text-primary);
   font-size: var(--type-caption-size);
   line-height: var(--line-height-relaxed);
-  transform: translate(-50%, -100%);
+  max-width: calc(100vw - 16px);
   backdrop-filter: blur(var(--glass-layer-floating-blur)) saturate(var(--glass-saturate));
   box-shadow: var(--glass-shadow-hover), 0 1px 0 var(--glass-highlight) inset;
 }
@@ -233,5 +237,11 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--glass-border-hover);
   background: var(--glass-layer-floating-bg);
   transform: translateX(-50%) rotate(45deg);
+}
+
+.help-tooltip-popover__arrow.is-below {
+  top: -0.25rem;
+  bottom: auto;
+  transform: translateX(-50%) rotate(225deg);
 }
 </style>

@@ -161,7 +161,7 @@ func TestFailoverExhaustionAllowsBoundedRetryAfterDate(t *testing.T) {
 	}, false)
 
 	require.Equal(t, http.StatusTooManyRequests, recorder.Code)
-	require.Equal(t, retryAfter, recorder.Header().Get("Retry-After"))
+	require.Equal(t, "300", recorder.Header().Get("Retry-After"))
 }
 
 func TestOpsClassificationTreatsCredentialFailureAsAuthNotInference(t *testing.T) {

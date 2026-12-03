@@ -833,7 +833,15 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 		turnStart := time.Now()
 		ttftMode := s.openAITTFTMode(ctx)
 		wroteDownstream := false
-		if err := lease.WriteJSONWithContextTimeout(ctx, json.RawMessage(payload), s.openAIWSWriteTimeout()); err != nil {
+		upstreamPayload := payload
+		if account.UsesOpenAICodexProtocol() {
+			normalized, _, err := normalizeOpenAIWSCodexStringInput(payload)
+			if err != nil {
+				return nil, wrapOpenAIWSIngressTurnError("normalize_input", err, false)
+			}
+			upstreamPayload = normalized
+		}
+		if err := lease.WriteJSONWithContextTimeout(ctx, json.RawMessage(upstreamPayload), s.openAIWSWriteTimeout()); err != nil {
 			return nil, wrapOpenAIWSIngressTurnError(
 				"write_upstream",
 				fmt.Errorf("write upstream websocket request: %w", err),
@@ -1048,6 +1056,9 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 				if eventType == "error" || eventType == "response.failed" {
 					if rewritten, changed := sanitizeOpenAICapacityShedErrorCodeForClient(clientMessage); changed {
 						clientMessage = rewritten
+					}
+					if stripped, ok := stripOpenAISafetyReviewDetailsForClient(clientMessage); ok {
+						clientMessage = stripped
 					}
 				}
 				if err := writeClientMessage(clientMessage); err != nil {

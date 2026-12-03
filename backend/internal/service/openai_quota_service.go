@@ -339,6 +339,11 @@ func (s *OpenAIQuotaService) ResetCredit(ctx context.Context, accountID string) 
 	defer cancel()
 	agentIdentity := s.isAgentIdentityAccount(ctx, accountID)
 
+	body := map[string]string{"redeem_request_id": redeemRequestID}
+	details := s.queryResetCreditDetails(callCtx, client, accessToken, chatGPTAccountID, fedRAMP, accountID)
+	if creditID := earliestOpenAIResetCreditID(details); creditID != "" {
+		body["credit_id"] = creditID
+	}
 	var payload OpenAIQuotaResetResult
 	for recovered := false; ; {
 		headers, expectedTaskID, headerErr := s.buildCodexQuotaHeaders(callCtx, accountID, accessToken, chatGPTAccountID, fedRAMP)
@@ -349,7 +354,7 @@ func (s *OpenAIQuotaService) ResetCredit(ctx context.Context, accountID string) 
 		resp, err := client.R().
 			SetContext(callCtx).
 			SetHeaders(headers).
-			SetBody(map[string]string{"redeem_request_id": redeemRequestID}).
+			SetBody(body).
 			SetSuccessResult(&payload).
 			Post(chatGPTRateLimitResetURL)
 		if err != nil {

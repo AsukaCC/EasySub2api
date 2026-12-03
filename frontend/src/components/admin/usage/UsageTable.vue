@@ -44,6 +44,10 @@
           </div>
         </template>
 
+        <template #cell-username="{ row }">
+          {{ row.user?.username || '-' }}
+        </template>
+
         <template #cell-api_key="{ row }">
           <span class="components-admin-usage-usage-table__text-5">{{ row.request_type === 'test' ? t('usage.testRequest') : row.api_key?.name || '-' }}</span>
         </template>

@@ -482,7 +482,12 @@ func buildChatMessagesFromItems(messages []ChatMessage, rawItems []json.RawMessa
 		if err != nil {
 			return nil, nil, err
 		}
-		messages = append(messages, ChatMessage{Role: role, Content: chatContent})
+		if role == "assistant" && len(messages) > 0 && len(messages[len(messages)-1].ToolCalls) > 0 {
+			prev := &messages[len(messages)-1]
+			prev.Content = joinAssistantContent(prev.Content, chatContent)
+		} else {
+			messages = append(messages, ChatMessage{Role: role, Content: chatContent})
+		}
 		// Reasoning only survives across an assistant text message.
 		if role != "assistant" {
 			pendingReasoning = ""
@@ -1418,6 +1423,49 @@ func NewChatCompletionsToResponsesStreamState(model string) *ChatCompletionsToRe
 	}
 }
 
+func joinAssistantContent(left, right json.RawMessage) json.RawMessage {
+	if isBlankChatContent(left) {
+		return right
+	}
+	if isBlankChatContent(right) {
+		return left
+	}
+	var a, b string
+	if json.Unmarshal(left, &a) == nil && json.Unmarshal(right, &b) == nil {
+		content, _ := json.Marshal(a + "\n\n" + b)
+		return content
+	}
+	var parts []json.RawMessage
+	for _, raw := range []json.RawMessage{left, right} {
+		var list []json.RawMessage
+		if json.Unmarshal(raw, &list) == nil {
+			parts = append(parts, list...)
+		} else {
+			part, _ := json.Marshal(map[string]json.RawMessage{"type": json.RawMessage(`"text"`), "text": raw})
+			parts = append(parts, part)
+		}
+	}
+	content, _ := json.Marshal(parts)
+	return content
+}
+
+func chatToolCallSlot(state *ChatCompletionsToResponsesStreamState, call ChatToolCall) int {
+	if call.Index != nil {
+		return *call.Index
+	}
+	last := -1
+	for idx, stored := range state.ToolCalls {
+		if call.ID != "" && stored.ID == call.ID {
+			return idx
+		}
+		last = max(last, idx)
+	}
+	if call.ID == "" && last >= 0 {
+		return last
+	}
+	return last + 1
+}
+
 func (state *ChatCompletionsToResponsesStreamState) allocOutputIndex() int {
 	idx := state.nextOutputIndex
 	state.nextOutputIndex++
@@ -1477,10 +1525,7 @@ func ChatCompletionsChunkToResponsesEvents(
 			}))
 		}
 		for _, toolCall := range choice.Delta.ToolCalls {
-			idx := 0
-			if toolCall.Index != nil {
-				idx = *toolCall.Index
-			}
+			idx := chatToolCallSlot(state, toolCall)
 			stored, ok := state.ToolCalls[idx]
 			if !ok {
 				// A tool call closes any open reasoning item first.
@@ -1581,15 +1626,20 @@ func FinalizeChatCompletionsResponsesStream(state *ChatCompletionsToResponsesStr
 	// Mirrors cc-switch's finalize_tools.
 	events = append(events, closeChatToolItems(state)...)
 
+	// 终止事件名必须与 response.status 一致：被 max_tokens 截断的流以
+	// response.incomplete 收尾（与 Anthropic→Responses 转换器及原生上游一致），
+	// 否则只看事件类型的客户端会把截断当作正常完成。
+	eventType := "response.completed"
 	status := "completed"
 	var incompleteDetails *ResponsesIncompleteDetails
 	if state.FinishReason == "length" {
+		eventType = "response.incomplete"
 		status = "incomplete"
 		incompleteDetails = &ResponsesIncompleteDetails{Reason: "max_output_tokens"}
 	}
 
 	state.CompletedSent = true
-	events = append(events, chatToResponsesEvent(state, "response.completed", &ResponsesStreamEvent{
+	events = append(events, chatToResponsesEvent(state, eventType, &ResponsesStreamEvent{
 		Response: &ResponsesResponse{
 			ID:                state.ResponseID,
 			Object:            "response",

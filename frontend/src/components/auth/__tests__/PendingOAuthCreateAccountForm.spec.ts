@@ -146,7 +146,7 @@ describe('PendingOAuthCreateAccountForm', () => {
     expect(wrapper.text()).toContain('auth.alreadyHaveAccount')
   })
 
-  it('hides email verification controls when public settings disable email verification', async () => {
+  it('collects the OAuth email verification code even when global verification is disabled', async () => {
     getPublicSettings.mockResolvedValue({
       email_verify_enabled: false,
       turnstile_enabled: false,
@@ -165,8 +165,7 @@ describe('PendingOAuthCreateAccountForm', () => {
     await wrapper.get('[data-testid="oidc-create-account-password"]').setValue('secret-123')
     await wrapper.get('form').trigger('submit.prevent')
 
-    expect(wrapper.find('[data-testid="oidc-create-account-verify-code"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="oidc-create-account-send-code"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="oidc-create-account-send-code"]').exists()).toBe(true)
     expect(wrapper.emitted('submit')).toEqual([
       [
         {

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/AsukaCC/EasySub2api/internal/config"
+	"github.com/AsukaCC/EasySub2api/internal/domain"
 	"github.com/AsukaCC/EasySub2api/internal/pkg/claude"
 	"github.com/AsukaCC/EasySub2api/internal/pkg/logger"
 	"github.com/AsukaCC/EasySub2api/internal/pkg/openai"
@@ -1774,7 +1775,8 @@ func (s *PricingService) ListModelNamesByProvider(provider string) []string {
 		if openai.IsRetiredModel(name) {
 			continue
 		}
-		if strings.ToLower(p.LiteLLMProvider) == provider {
+		_, mapped := domain.DefaultAntigravityModelMapping[name]
+		if strings.EqualFold(p.LiteLLMProvider, provider) || (provider == domain.PlatformAntigravity && mapped && strings.HasPrefix(name, "gemini-")) {
 			names = append(names, name)
 		}
 	}

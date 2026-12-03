@@ -2150,6 +2150,7 @@ func (s *OpenAIGatewayService) handleNonStreamingResponsePassthrough(
 		}
 	}
 	body = restoreOpenAIResponsesInstructionsEchoInResponse(c, body)
+	body = stripOpenAISafetyReviewDetailsFromFailedResponseForClient(body)
 	if !writeOpenAICompactSSEBridge(c, resp.StatusCode, body) {
 		c.Data(resp.StatusCode, contentType, ensureOpenAIResponseObjectCreatedAt(body))
 	}
@@ -2236,6 +2237,7 @@ func (s *OpenAIGatewayService) handlePassthroughSSEToJSON(resp *http.Response, c
 		}
 	}
 	body = restoreOpenAIResponsesInstructionsEchoInResponse(c, body)
+	body = stripOpenAISafetyReviewDetailsFromFailedResponseForClient(body)
 	if !writeOpenAICompactSSEBridge(c, resp.StatusCode, body) {
 		c.Data(resp.StatusCode, contentType, ensureOpenAIResponseObjectCreatedAt(body))
 	}

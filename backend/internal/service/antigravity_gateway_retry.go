@@ -136,6 +136,18 @@ func (s *AntigravityGatewayService) handleSmartRetry(p antigravityRetryLoopParam
 	}
 
 	// 情况1: retryDelay >= 阈值，限流模型并切换账号
+	if resp.StatusCode == http.StatusTooManyRequests && category == antigravity429QuotaExhausted && p.account.Platform == PlatformAntigravity {
+		p.handleError(p.ctx, p.prefix, p.account, resp.StatusCode, resp.Header, respBody, p.requestedModel, p.groupID, p.sessionHash, p.isStickySession)
+		s.clearStickySession(p.ctx, p.groupID, p.sessionHash)
+		return &smartRetryResult{
+			action: smartRetryActionBreakWithResp,
+			switchError: &AntigravityAccountSwitchError{
+				OriginalAccountID: p.account.ID,
+				RateLimitedModel:  p.requestedModel,
+				IsStickySession:   p.isStickySession,
+			},
+		}
+	}
 	if shouldRateLimitModel {
 		// 单账号 503 退避重试模式：不设限流、不切换账号，改为原地等待+重试
 		// 谷歌上游 503 (MODEL_CAPACITY_EXHAUSTED) 通常是暂时性的，等几秒就能恢复。
@@ -257,9 +269,9 @@ func (s *AntigravityGatewayService) handleSmartRetry(p antigravityRetryLoopParam
 			}
 
 			// 解析新的重试信息，用于下次重试的等待时间（MODEL_CAPACITY_EXHAUSTED 使用固定循环，跳过）
-			if !isModelCapacityExhausted && attempt < maxAttempts && lastRetryBody != nil {
-				newShouldRetry, _, newWaitDuration, _, _ := shouldTriggerAntigravitySmartRetry(p.account, lastRetryBody)
-				if newShouldRetry && newWaitDuration > 0 {
+			if !isModelCapacityExhausted && lastRetryBody != nil {
+				newShouldRetry, newLimit, newWaitDuration, newModel, newCapacity := shouldTriggerAntigravitySmartRetry(p.account, lastRetryBody)
+				if !newCapacity && (newShouldRetry || newLimit) && newModel == modelName && newWaitDuration > 0 {
 					waitDuration = newWaitDuration
 				}
 			}

@@ -1547,7 +1547,7 @@ func (h *OpenAIGatewayHandler) anthropicStreamingAwareError(c *gin.Context, stat
 // handleAnthropicFailoverExhausted maps upstream failover errors to Anthropic format.
 func (h *OpenAIGatewayHandler) handleAnthropicFailoverExhausted(c *gin.Context, failoverErr *service.UpstreamFailoverError, streamStarted bool) {
 	if failoverErr != nil {
-		copyFailoverRetryAfter(c, failoverErr.ResponseHeaders)
+		copyFailoverRetryAfter(c, failoverErr.ResponseHeaders, h.cfg)
 	}
 	if failoverErr != nil && failoverErr.IsCredentialFailure() {
 		status, message := credentialFailoverClientResponse(failoverErr)
@@ -2834,7 +2834,7 @@ func (h *OpenAIGatewayHandler) handleFailoverExhausted(c *gin.Context, failoverE
 		h.handleFailoverExhaustedSimple(c, http.StatusBadGateway, streamStarted)
 		return
 	}
-	copyFailoverRetryAfter(c, failoverErr.ResponseHeaders)
+	copyFailoverRetryAfter(c, failoverErr.ResponseHeaders, h.cfg)
 	if failoverErr.IsOpenAIRequestBodyTooLarge() {
 		// An operator-configured passthrough rule wins over the built-in body
 		// limit mapping below. Failover on 413 exists because different
@@ -2946,13 +2946,22 @@ func credentialFailoverClientResponse(failoverErr *service.UpstreamFailoverError
 	return http.StatusServiceUnavailable, service.GrokCredentialUnavailableClientMessage
 }
 
-func copyFailoverRetryAfter(c *gin.Context, headers http.Header) {
+func copyFailoverRetryAfter(c *gin.Context, headers http.Header, cfg *config.Config) {
 	if c == nil || headers == nil {
 		return
 	}
 	retryAfter := strings.TrimSpace(headers.Get("Retry-After"))
 	if retryAfter == "" || len(retryAfter) > 128 || strings.ContainsAny(retryAfter, "\r\n") || !isSafeRetryAfter(retryAfter) {
 		return
+	}
+	limit := service.DownstreamRetryAfterMaxSeconds(cfg)
+	seconds, err := strconv.Atoi(retryAfter)
+	if err != nil {
+		at, _ := http.ParseTime(retryAfter)
+		seconds = int(time.Until(at).Round(time.Second) / time.Second)
+	}
+	if seconds > limit {
+		retryAfter = strconv.Itoa(limit)
 	}
 	c.Header("Retry-After", retryAfter)
 }

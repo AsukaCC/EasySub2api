@@ -113,6 +113,7 @@ func (s *OpenAIGatewayService) forwardAsRawChatCompletions(
 	// Ollama Cloud（实际 CC 上游为 ollama.com）输出上限 clamp：DeepSeek 系模型
 	// 超过 provider 硬上限的 max_tokens / max_completion_tokens 会被上游 400 拒绝。
 	upstreamBody = clampOllamaCloudUpstreamMaxTokens(account, upstreamBody)
+	upstreamBody = applyRawChatCompletionsReasoningCompatRequest(account, upstreamBody)
 	serviceTier := extractOpenAIServiceTierFromBody(upstreamBody)
 
 	// Grok Composer does not accept image_url parts directly, but Grok Build
@@ -328,6 +329,7 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 
 	for scanner.Scan() {
 		line := scanner.Text()
+		line = applyRawChatCompletionsReasoningCompatSSELine(account, line)
 		refusalDetector.ObserveSSELine(line)
 		if payload, ok := extractOpenAISSEDataLine(line); ok {
 			trimmedPayload := strings.TrimSpace(payload)
@@ -497,6 +499,7 @@ func (s *OpenAIGatewayService) bufferRawChatCompletions(
 		observer = beginUpstreamResponseModelObservation(c)
 	}
 	observer.ObserveOpenAI(respBody, strings.TrimSpace(gjson.GetBytes(respBody, "type").String()))
+	respBody = applyRawChatCompletionsReasoningCompatResponse(account, respBody)
 
 	var usage OpenAIUsage
 	if parsedUsage, ok := extractOpenAIUsageFromJSONBytes(respBody); ok {

@@ -741,6 +741,14 @@ func (s *BillingService) initFallbackPricing() {
 		CacheReadPricePerToken: 0.30e-6, // $0.30 per MTok (cache hit)
 		SupportsCacheBreakdown: false,
 	}
+	s.fallbackPrices["k3.1-pro"] = &ModelPricing{
+		InputPricePerToken: 2e-6, OutputPricePerToken: 10e-6, CacheReadPricePerToken: 0.2e-6,
+		CacheCreationPricePerToken: 2e-6, CacheCreation5mPrice: 2e-6, CacheCreation1hPrice: 4e-6, SupportsCacheBreakdown: true,
+	}
+	s.fallbackPrices["k3.1-pro-highspeed"] = &ModelPricing{
+		InputPricePerToken: 4e-6, OutputPricePerToken: 20e-6, CacheReadPricePerToken: 0.2e-6,
+		CacheCreationPricePerToken: 4e-6, CacheCreation5mPrice: 4e-6, CacheCreation1hPrice: 8e-6, SupportsCacheBreakdown: true,
+	}
 	s.fallbackPrices["kimi-k2.6"] = &ModelPricing{
 		InputPricePerToken:     0.95e-6, // $0.95 per MTok (cache miss)
 		OutputPricePerToken:    4e-6,    // $4.00 per MTok
@@ -882,7 +890,7 @@ func (s *BillingService) initFallbackPricing() {
 func (s *BillingService) getFallbackPricing(model string) *ModelPricing {
 	modelLower := strings.ToLower(model)
 	currentModel := normalizeGeminiThinkingTierAlias(lastSegment(strings.TrimSpace(modelLower)))
-	if currentModel == "gemini-4-carbon" || currentModel == "gemini-4-hydrogen" || strings.HasPrefix(currentModel, "qwen3-embedding-") || strings.HasPrefix(currentModel, "qwen3-reranker-") {
+	if isKimiK31Model(currentModel) || currentModel == "gemini-4-argon" || currentModel == "gemini-4-carbon" || currentModel == "gemini-4-hydrogen" || strings.HasPrefix(currentModel, "qwen3-embedding-") || strings.HasPrefix(currentModel, "qwen3-reranker-") {
 		if price := s.fallbackPrices[currentModel]; price != nil {
 			return price
 		}

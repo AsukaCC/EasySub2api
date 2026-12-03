@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/AsukaCC/EasySub2api/internal/config"
 )
@@ -19,7 +20,8 @@ type ModelAvailabilityDiagnosis struct {
 	HasAccountsInPool bool
 	// HasModelSupport is true if at least one account's model mapping admits
 	// the requested model.
-	HasModelSupport bool
+	HasModelSupport   bool
+	RetryAfterSeconds int
 }
 
 // ModelAvailabilityDiagnoser is implemented by gateway services that can
@@ -90,8 +92,29 @@ func (s *GatewayService) DiagnoseModelAvailabilityForPlatform(
 		diag.HasAccountsInPool = true
 		if s.isModelSupportedByAccountWithContext(ctx, &accounts[i], requestedModel) {
 			diag.HasModelSupport = true
-			return diag
+			seconds := ceilRetryAfterSeconds(accountCooldownRemaining(ctx, &accounts[i], requestedModel), DownstreamRetryAfterMaxSeconds(s.cfg))
+			if seconds == 0 {
+				diag.RetryAfterSeconds = 0
+				return diag
+			}
+			if diag.RetryAfterSeconds == 0 || seconds < diag.RetryAfterSeconds {
+				diag.RetryAfterSeconds = seconds
+			}
 		}
 	}
 	return diag
+}
+
+func accountCooldownRemaining(ctx context.Context, account *Account, model string) time.Duration {
+	if account == nil {
+		return 0
+	}
+	wait := account.GetModelRateLimitRemainingTimeWithContext(ctx, model)
+	now := time.Now()
+	for _, until := range []*time.Time{account.RateLimitResetAt, account.OverloadUntil, account.TempUnschedulableUntil} {
+		if until != nil && until.Sub(now) > wait {
+			wait = until.Sub(now)
+		}
+	}
+	return wait
 }

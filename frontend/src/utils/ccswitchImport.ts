@@ -103,7 +103,6 @@ function buildCodexImportPayload(
     'model_provider = "custom"',
     `model = ${asTomlString(input.codexModel?.trim() || config.model || OPENAI_CC_SWITCH_CODEX_MODEL)}`,
     'model_reasoning_effort = "high"',
-    'disable_response_storage = true',
     'web_search = "live"',
     '',
     '[model_providers.custom]',
