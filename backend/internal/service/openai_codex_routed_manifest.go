@@ -503,7 +503,7 @@ func claudeCodexDefaultReasoningLevel(levels []configuredCodexReasoningLevel) st
 }
 
 func configuredCodexGPTReasoningLevels(modelID string) []configuredCodexReasoningLevel {
-	if openai.IsGPT62ModelSpelling(modelID) {
+	if openai.IsGPT62Or63ModelSpelling(modelID) {
 		return reasoningLevels("low", "medium", "high", "xhigh", "max")
 	}
 	if openai.IsGPT61TerraModelSpelling(modelID) {

@@ -1914,7 +1914,7 @@ func openAIRequestPatchObjectIsSmall(value ojson.Result) bool {
 }
 
 func validateGPT61RawEffort(body []byte, model string) error {
-	if !openai.IsGPT62ModelSpelling(model) && !openai.IsGPT61SolModelSpelling(model) && !openai.IsGPT61TerraModelSpelling(model) {
+	if !openai.IsGPT62Or63ModelSpelling(model) && !openai.IsGPT61SolModelSpelling(model) && !openai.IsGPT61TerraModelSpelling(model) {
 		return nil
 	}
 	for _, path := range []string{"reasoning.effort", "reasoning_effort", "output_config.effort"} {

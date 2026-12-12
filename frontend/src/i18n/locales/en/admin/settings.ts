@@ -198,10 +198,10 @@ export default {
           adminRechargeEnabledHint: 'When enabled, points added to an invitee by an administrator also generate a rebate for the inviter.',
           bindingRewards: {
             title: 'Invitation Relationship Rewards',
-            description: 'Immediately grant bonus points to the inviter and invitee when an invite code is successfully linked.',
+            description: 'Enter the number of bonus points each person receives when an invite code is linked.',
             inviterTitle: 'Inviter Reward',
             inviteeTitle: 'Invitee Reward',
-            points: 'Immediate Reward Points',
+            points: 'Reward points',
             validityDays: 'Validity (days)',
             hint: 'Set points to 0 to skip that role. Rewards do not count as recharged points, and validity starts when points are granted.'
           },

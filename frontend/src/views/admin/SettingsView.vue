@@ -7012,7 +7012,45 @@
                 </div>
 
                 <div class="affiliate-settings__reward-grid">
-
+                  <fieldset
+                    v-for="role in (['inviter', 'invitee'] as const)"
+                    :key="role"
+                    class="affiliate-settings__reward-group"
+                  >
+                    <legend class="affiliate-settings__subtitle">
+                      {{ t(`admin.settings.features.affiliate.bindingRewards.${role}Title`) }}
+                    </legend>
+                    <div class="affiliate-settings__field-grid">
+                      <div>
+                        <label :for="`affiliate-${role}-points`" class="input-label">
+                          {{ t('admin.settings.features.affiliate.bindingRewards.points') }}
+                        </label>
+                        <input
+                          :id="`affiliate-${role}-points`"
+                          v-model.number="form[`affiliate_${role}_binding_reward_points`]"
+                          type="number"
+                          min="0"
+                          max="1000000000"
+                          step="any"
+                          class="input"
+                        />
+                      </div>
+                      <div>
+                        <label :for="`affiliate-${role}-validity-days`" class="input-label">
+                          {{ t('admin.settings.features.affiliate.bindingRewards.validityDays') }}
+                        </label>
+                        <input
+                          :id="`affiliate-${role}-validity-days`"
+                          v-model.number="form[`affiliate_${role}_binding_reward_validity_days`]"
+                          type="number"
+                          min="1"
+                          max="3650"
+                          step="1"
+                          class="input"
+                        />
+                      </div>
+                    </div>
+                  </fieldset>
                 </div>
                 <p class="views-admin-settings-view__description-31">
                   {{ t('admin.settings.features.affiliate.bindingRewards.hint') }}

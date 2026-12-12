@@ -57,7 +57,7 @@ func TestGPT62IdentityAndCapabilities(t *testing.T) {
 	require.Nil(t, prices.GetModelPricing("gpt-6.2-sol-pro"))
 }
 
-func TestGPT62OfficialBilling(t *testing.T) {
+func TestGPT62And63OfficialBilling(t *testing.T) {
 	data, err := os.ReadFile("../../resources/model-pricing/model_prices_and_context_window.json")
 	require.NoError(t, err)
 	var catalog map[string]*LiteLLMModelPricing
@@ -68,9 +68,9 @@ func TestGPT62OfficialBilling(t *testing.T) {
 			pricingService = &PricingService{pricingData: catalog}
 		}
 		billing := NewBillingService(nil, pricingService)
-		for _, model := range []string{"gpt-6.2-sol", "gpt-6.2-astra"} {
+		for _, model := range []string{"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra"} {
 			unit := 1.0
-			if model == "gpt-6.2-astra" {
+			if model != "gpt-6.2-sol" {
 				unit = 4
 			}
 			for _, resolver := range []*ModelPricingResolver{nil, NewModelPricingResolver(nil, billing)} {
@@ -85,6 +85,9 @@ func TestGPT62OfficialBilling(t *testing.T) {
 						{"ultrafast", openAIGPT62UltrafastPromotionEnd.Add(-time.Nanosecond), 3},
 						{"ultrafast", openAIGPT62UltrafastPromotionEnd, 6},
 					} {
+						if tier.name == "ultrafast" && !openAIModelSupportsUltrafast(model) {
+							continue
+						}
 						tokens := UsageTokens{InputTokens: count - 4000, CacheReadTokens: 1000, CacheCreationTokens: 3000, CacheCreation30mTokens: 1000, CacheCreation12hTokens: 2000, OutputTokens: 1000}
 						cost, err := billing.CalculateCostUnified(CostInput{
 							Ctx: context.Background(), Model: "openai/" + model + "-max", Tokens: tokens,
@@ -107,10 +110,10 @@ func TestGPT62OfficialBilling(t *testing.T) {
 	}
 }
 
-func TestGPT62CustomPricesAndLegacyRates(t *testing.T) {
+func TestGPT62And63CustomPricesAndLegacyRates(t *testing.T) {
 	billing := NewBillingService(nil, nil)
 	zero := 0.0
-	for _, model := range []string{"gpt-6.2-sol", "gpt-6.2-astra"} {
+	for _, model := range []string{"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra"} {
 		p, err := billing.GetModelPricingWithChannel(model, &ChannelModelPricing{InputPrice: &zero, OutputPrice: &zero, CacheReadPrice: &zero, CacheWritePrice: &zero, CacheWrite12hPrice: &zero})
 		require.NoError(t, err)
 		for _, tier := range []string{"default", "priority", "ultrafast"} {
@@ -129,8 +132,8 @@ func TestGPT62CustomPricesAndLegacyRates(t *testing.T) {
 	}
 }
 
-func TestGPT62ResponsesImageToolForwarding(t *testing.T) {
-	for _, model := range []string{"gpt-6.2-sol", "gpt-6.2-astra"} {
+func TestGPT62And63ResponsesImageToolForwarding(t *testing.T) {
+	for _, model := range []string{"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra"} {
 		for _, explicitImageTool := range []bool{false, true} {
 			upstream := &httpUpstreamRecorder{resp: &http.Response{
 				StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}},
@@ -158,4 +161,21 @@ func TestGPT62ResponsesImageToolForwarding(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestGPT63ModelSelection(t *testing.T) {
+	const model = "gpt-6.3-astra"
+	require.Contains(t, openai.DefaultModelIDs(), model)
+	for _, alias := range []string{model, "openai/" + model + "-max", model + "-openai-compact"} {
+		require.Equal(t, model, normalizeCodexModel(alias))
+		require.Equal(t, model, NormalizeOpenAICompatRequestedModel(alias))
+		require.Equal(t, model, normalizeModelNameForPricing(alias))
+		require.False(t, openAIModelSupportsUltrafast(alias))
+		descriptor := newConfiguredCodexModelDescriptor(alias)
+		require.Len(t, descriptor.ServiceTiers, 1)
+		require.Equal(t, "priority", descriptor.ServiceTiers[0].ID)
+		require.Equal(t, reasoningLevels("low", "medium", "high", "xhigh", "max"), descriptor.SupportedReasoningLevels)
+		require.Contains(t, descriptor.InputModalities, "audio")
+	}
+	require.Nil(t, (&PricingService{pricingData: map[string]*LiteLLMModelPricing{}}).GetModelPricing("gpt-6.3-astra-unknown"))
 }

@@ -450,15 +450,18 @@ func enforceGPT6AstraCodexDescriptor(descriptor *configuredCodexModelDescriptor,
 		return
 	}
 	modelID = strings.TrimSpace(modelID)
-	if openai.IsGPT62ModelSpelling(modelID) || openai.IsGPT62ModelSpelling(descriptor.Slug) {
+	if openai.IsGPT62Or63ModelSpelling(modelID) || openai.IsGPT62Or63ModelSpelling(descriptor.Slug) {
 		level := "medium"
 		descriptor.DefaultReasoningLevel = &level
 		descriptor.SupportedReasoningLevels = reasoningLevels("low", "medium", "high", "xhigh", "max")
 		descriptor.ContextWindow, descriptor.MaxContextWindow = 1_050_000, 1_050_000
 		descriptor.InputModalities = []string{"text", "image"}
 		tierModel := modelID
-		if !openai.IsGPT62ModelSpelling(tierModel) {
+		if !openai.IsGPT62Or63ModelSpelling(tierModel) {
 			tierModel = descriptor.Slug
+		}
+		if openai.GPT62Or63BaseModel(tierModel) == "gpt-6.3-astra" {
+			descriptor.InputModalities = []string{"text", "image", "audio"}
 		}
 		descriptor.ServiceTiers = configuredCodexServiceTiersForModel(tierModel)
 		return

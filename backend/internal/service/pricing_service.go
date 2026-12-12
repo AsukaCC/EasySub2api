@@ -1353,7 +1353,7 @@ func normalizeModelNameForPricing(model string) string {
 
 	model = strings.TrimLeft(model, "/")
 	if canonical := canonicalizeOpenAIModelAliasSpelling(model); canonical != "" {
-		if base := openai.GPT62BaseModel(canonical); base != "" {
+		if base := openai.GPT62Or63BaseModel(canonical); base != "" {
 			return base
 		}
 		if base := openAIGPT6SolLunaBaseModel(canonical); base != "" {
@@ -1565,13 +1565,14 @@ func (s *PricingService) matchByModelFamily(model string) *LiteLLMModelPricing {
 // 5. gpt-5.4* -> 业务静态兜底价
 // 6. 最终回退到 DefaultTestModel (gpt-5.1-codex)
 func (s *PricingService) matchOpenAIModel(model string) *LiteLLMModelPricing {
-	if base := openai.GPT62BaseModel(model); base != "" {
+	if base := openai.GPT62Or63BaseModel(model); base != "" {
 		if pricing, ok := s.pricingData[base]; ok {
 			return pricing
 		}
-		return openAIGPT62FallbackPricing(base)
+		return openAIGPT62Or63FallbackPricing(base)
 	}
-	if strings.HasPrefix(canonicalizeOpenAIModelAliasSpelling(model), "gpt-6.2") {
+	canonical := canonicalizeOpenAIModelAliasSpelling(model)
+	if strings.HasPrefix(canonical, "gpt-6.2") || strings.HasPrefix(canonical, "gpt-6.3") {
 		return nil
 	}
 	if openai.IsGPT61TerraModelSpelling(model) {

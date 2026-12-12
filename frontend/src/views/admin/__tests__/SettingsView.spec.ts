@@ -1201,6 +1201,41 @@ describe("admin SettingsView payment visible method controls", () => {
     expect(showError).toHaveBeenCalledWith("admin.settings.payment.invalidBonusTier");
   });
 
+  it("loads and saves independent binding rewards for both referral roles", async () => {
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      affiliate_inviter_binding_reward_points: 12.5,
+      affiliate_inviter_binding_reward_validity_days: 30,
+      affiliate_invitee_binding_reward_points: 5,
+      affiliate_invitee_binding_reward_validity_days: 7,
+    });
+    const wrapper = mountView("feature-affiliate");
+    await flushPromises();
+
+    const inviterPoints = wrapper.get<HTMLInputElement>("#affiliate-inviter-points");
+    const inviterDays = wrapper.get<HTMLInputElement>("#affiliate-inviter-validity-days");
+    const inviteePoints = wrapper.get<HTMLInputElement>("#affiliate-invitee-points");
+    const inviteeDays = wrapper.get<HTMLInputElement>("#affiliate-invitee-validity-days");
+    expect(inviterPoints.element.value).toBe("12.5");
+    expect(inviterDays.element.value).toBe("30");
+    expect(inviteePoints.element.value).toBe("5");
+    expect(inviteeDays.element.value).toBe("7");
+
+    await inviterPoints.setValue("0");
+    await inviterDays.setValue("60");
+    await inviteePoints.setValue("8.75");
+    await inviteeDays.setValue("14");
+    await wrapper.get("form").trigger("submit.prevent");
+    await flushPromises();
+
+    expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({
+      affiliate_inviter_binding_reward_points: 0,
+      affiliate_inviter_binding_reward_validity_days: 60,
+      affiliate_invitee_binding_reward_points: 8.75,
+      affiliate_invitee_binding_reward_validity_days: 14,
+    }));
+  });
+
   it("keeps the affiliate freeze window fixed at 168 hours", async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,

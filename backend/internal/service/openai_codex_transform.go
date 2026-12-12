@@ -1109,7 +1109,7 @@ func SupportsVerbosity(model string) bool {
 }
 
 func getNormalizedCodexModel(modelID string) string {
-	if base := openai.GPT62BaseModel(modelID); base != "" {
+	if base := openai.GPT62Or63BaseModel(modelID); base != "" {
 		return base
 	}
 	if openai.IsRetiredModel(modelID) {

@@ -32,7 +32,9 @@ func canonicalizeOpenAIModelAliasSpelling(model string) string {
 	if strings.HasPrefix(normalized, "gpt5") {
 		normalized = "gpt-5" + strings.TrimPrefix(normalized, "gpt5")
 	}
-	if strings.HasPrefix(normalized, "gpt62") {
+	if strings.HasPrefix(normalized, "gpt63") {
+		normalized = "gpt-6.3" + strings.TrimPrefix(normalized, "gpt63")
+	} else if strings.HasPrefix(normalized, "gpt62") {
 		normalized = "gpt-6.2" + strings.TrimPrefix(normalized, "gpt62")
 	} else if strings.HasPrefix(normalized, "gpt61") {
 		normalized = "gpt-6.1" + strings.TrimPrefix(normalized, "gpt61")
@@ -60,7 +62,7 @@ func canonicalizeOpenAIModelAliasSpelling(model string) string {
 }
 
 func normalizeKnownOpenAICodexModel(model string) string {
-	if base := openai.GPT62BaseModel(model); base != "" {
+	if base := openai.GPT62Or63BaseModel(model); base != "" {
 		return base
 	}
 	if openai.IsRetiredModel(model) {
@@ -141,7 +143,7 @@ func openAIGPT6SolLunaBaseModel(model string) string {
 }
 
 func isOpenAIGPT6Model(model string) bool {
-	return openai.IsGPT62ModelSpelling(model) || openai.IsGPT61TerraModelSpelling(model) || isOpenAIGPT6AstraModel(model) || openAIGPT6SolLunaBaseModel(model) != "" || openai.IsGPT61SolModelSpelling(model)
+	return openai.IsGPT62Or63ModelSpelling(model) || openai.IsGPT61TerraModelSpelling(model) || isOpenAIGPT6AstraModel(model) || openAIGPT6SolLunaBaseModel(model) != "" || openai.IsGPT61SolModelSpelling(model)
 }
 
 // isOpenAIGPT56Model 判断是否 GPT-5.6 系列模型；入参可为原始模型名

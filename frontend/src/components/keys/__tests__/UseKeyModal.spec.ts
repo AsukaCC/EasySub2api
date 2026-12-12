@@ -597,6 +597,9 @@ describe('UseKeyModal', () => {
       expect(models[model].variants).toHaveProperty('xhigh')
     }
     expect(models['gpt-5.6'].name).toBe('GPT-5.6 (Sol)')
+    const astra = models['gpt-6.3-astra']
+    expect(astra.limit).toEqual({ context: 1050000, output: 128000 })
+    expect(Object.keys(astra.variants)).toEqual(['low', 'medium', 'high', 'xhigh', 'max'])
     for (const model of ['gpt-6-sol', 'gpt-6-luna']) {
       expect(models[model].limit).toEqual({ context: 1050000, output: 128000 })
       expect(Object.keys(models[model].variants)).toEqual(['none', 'low', 'medium', 'high', 'xhigh', 'max'])

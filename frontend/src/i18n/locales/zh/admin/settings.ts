@@ -198,10 +198,10 @@ export default {
           adminRechargeEnabledHint: '开启后，管理员为受邀请用户增加的充值积分也会给邀请人产生返利。',
           bindingRewards: {
             title: '邀请关系奖励',
-            description: '邀请码成功绑定时，分别向邀请人和受邀请人即时发放赠送积分。',
+            description: '分别填写邀请码绑定成功时赠给邀请人和受邀请人的积分数量。',
             inviterTitle: '邀请人奖励',
             inviteeTitle: '受邀请人奖励',
-            points: '即时奖励积分',
+            points: '奖励积分数量',
             validityDays: '有效期（天）',
             hint: '积分为 0 时不发放该角色奖励；奖励不计入充值积分，有效期从实际到账时间开始计算。'
           },
