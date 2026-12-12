@@ -121,7 +121,7 @@ func scopedAccountFieldPermissions(fields map[string]json.RawMessage, create boo
 					return nil, infraerrors.BadRequest("SCOPED_ACCOUNT_CREDENTIALS", "凭证值格式无效")
 				}
 				switch name {
-				case "api_key", "access_token", "refresh_token", "id_token", "session_key", "login_username", "login_password", "login_totp_secret":
+				case "api_key", "access_token", "refresh_token", "id_token", "session_key":
 					permissions = append(permissions, "accounts.credentials")
 				case "base_url":
 					permissions = append(permissions, "accounts.network")
