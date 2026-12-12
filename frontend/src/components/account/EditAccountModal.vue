@@ -4544,7 +4544,7 @@ const handleSubmit = async () => {
         props.account.credentials_status?.has_api_key ?? Boolean(currentCredentials.api_key)
       if (editApiKey.value.trim()) {
         newCredentials.api_key = editApiKey.value.trim()
-      } else if (!hasExistingApiKey) {
+      } else if (!hasExistingApiKey && !(props.account.credentials_status?.login_only && form.status === 'inactive')) {
         appStore.showError(t('admin.accounts.apiKeyIsRequired'))
         return
       }

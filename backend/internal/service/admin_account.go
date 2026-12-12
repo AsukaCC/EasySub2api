@@ -505,6 +505,9 @@ func buildAccountForCreate(input *CreateAccountInput, accountExtra map[string]an
 }
 
 func (s *adminServiceImpl) CreateAccount(ctx context.Context, input *CreateAccountInput) (*Account, error) {
+	if input.LoginRecord != nil {
+		return s.createLoginRecord(ctx, input.Platform, *input.LoginRecord)
+	}
 	if err := NormalizeOpenAIModelForwardingCredentials(input.Platform, input.Credentials); err != nil {
 		return nil, err
 	}
@@ -624,6 +627,7 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id string, input *
 			return nil, err
 		}
 	}
+	wasLoginRecord := account.IsLoginRecord()
 	previousProbeIdentity := upstreamBillingProbeIdentity(account)
 	previousOllamaUsageIdentity := ollamaCloudUsageIdentity(account)
 	// 安全/身份不变量(影子账号):通用更新路径被 edit/re-auth/refresh/batch 共用,
@@ -860,7 +864,7 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id string, input *
 	}
 
 	billingSettingsAppliedAtomically := false
-	if err := ValidateOpenCodeAccount(account); err != nil {
+	if err := validateOpenCodeAccount(account, wasLoginRecord && account.Status == accountStatusInactive); err != nil {
 		return nil, err
 	}
 	updater := s.accountBillingRepo
@@ -1190,7 +1194,8 @@ func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUp
 			for key, value := range input.Credentials {
 				candidate.Credentials[key] = value
 			}
-			if err := ValidateOpenCodeAccount(candidate); err != nil {
+			allowMissingKey := account.IsLoginRecord() && (input.Status == "" || input.Status == accountStatusInactive)
+			if err := validateOpenCodeAccount(candidate, allowMissingKey); err != nil {
 				return nil, err
 			}
 		}

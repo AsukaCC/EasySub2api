@@ -249,6 +249,9 @@ func AccountFromServiceShallow(a *service.Account) *Account {
 		return nil
 	}
 	redactedCreds, credsStatus := RedactCredentials(a.Credentials)
+	if credsStatus != nil && a.IsLoginRecord() {
+		credsStatus["login_only"] = true
+	}
 	extra := redactAccountManagedExtra(a.Extra)
 	var ollamaCloudUsage *service.OllamaCloudUsageState
 	var openCodeGoUsage *service.OpenCodeGoUsageState

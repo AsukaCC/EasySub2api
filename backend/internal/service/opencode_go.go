@@ -290,13 +290,17 @@ func (a *Account) IsOpenCodeGo() bool {
 }
 
 func ValidateOpenCodeAccount(account *Account) error {
+	return validateOpenCodeAccount(account, false)
+}
+
+func validateOpenCodeAccount(account *Account, allowMissingKey bool) error {
 	if !account.IsOpenCodeGo() {
 		return nil
 	}
 	invalid := func(message string) error {
 		return infraerrors.New(http.StatusBadRequest, "INVALID_OPENCODE_CREDENTIALS", message)
 	}
-	if account.Type != AccountTypeAPIKey || strings.TrimSpace(account.GetCredential("api_key")) == "" {
+	if account.Type != AccountTypeAPIKey || (!allowMissingKey && strings.TrimSpace(account.GetCredential("api_key")) == "") {
 		return invalid("OpenCode requires an API key account with a non-empty api_key")
 	}
 	if raw, present := account.Credentials["account_mode"]; present && raw != AccountModeZen && raw != AccountModeGo {

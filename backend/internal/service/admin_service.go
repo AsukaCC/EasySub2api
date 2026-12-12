@@ -391,6 +391,8 @@ type UpdateGroupInput struct {
 }
 
 type CreateAccountInput struct {
+	// LoginRecord creates an inactive entry without running the provisioning flow.
+	LoginRecord        *AccountLoginRecord `json:"-"`
 	ProxyMode          string
 	Name               string
 	Notes              *string

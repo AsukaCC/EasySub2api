@@ -16,6 +16,12 @@
             @refresh="handleManualRefresh"
             @create="showCreate = true"
           >
+            <template #beforeCreate>
+              <button type="button" class="views-admin-accounts-view__action btn btn-secondary" @click="showTextImport = true">
+                <Icon name="clipboard" size="sm" />
+                {{ t('admin.accounts.textImport.title') }}
+              </button>
+            </template>
             <template #after>
               <!-- Auto Refresh Dropdown -->
               <div class="views-admin-accounts-view__panel-2" ref="autoRefreshDropdownRef">
@@ -341,7 +347,8 @@
             </div>
           </template>
           <template #cell-usage="{ row }">
-            <AccountUsageCell
+            <span v-if="row.credentials_status?.login_only">{{ t('admin.accounts.textImport.pending') }}</span>
+            <AccountUsageCell v-else
               :account="row"
               :today-stats="todayStatsByAccountId[String(row.id)] ?? null"
               :today-stats-loading="todayStatsLoading"
@@ -472,6 +479,7 @@
     <AccountActionMenu :show="menu.show" :account="menu.acc" :anchor-rect="menu.anchorRect" @close="menu.show = false" @test="handleTest" @fingerprint="handleFingerprint" @stats="handleViewStats" @schedule="handleSchedule" @duplicate="handleDuplicateAccount" @reauth="handleReAuth" @refresh-token="handleRefresh" @recover-state="handleRecoverState" @reset-quota="handleResetQuota" @set-privacy="handleSetPrivacy" @create-spark-shadow="handleCreateSparkShadow" />
     <SyncFromCrsModal :show="showSync" @close="showSync = false" @synced="reload" />
     <ImportDataModal :show="showImportData" @close="showImportData = false" @imported="handleDataImported" />
+    <TextAccountImportModal v-if="showTextImport" @close="showTextImport = false" @imported="reload" />
     <BulkEditAccountModal
       :show="showBulkEdit"
       :account-ids="selIds"
@@ -530,6 +538,7 @@ import AccountTableFilters from '@/components/admin/account/AccountTableFilters.
 import AccountBulkActionsBar from '@/components/admin/account/AccountBulkActionsBar.vue'
 import AccountActionMenu from '@/components/admin/account/AccountActionMenu.vue'
 import ImportDataModal from '@/components/admin/account/ImportDataModal.vue'
+import TextAccountImportModal from '@/components/admin/account/TextAccountImportModal.vue'
 import ReAuthAccountModal from '@/components/admin/account/ReAuthAccountModal.vue'
 import AccountTestModal from '@/components/admin/account/AccountTestModal.vue'
 import ModelFingerprintModal from '@/components/admin/account/ModelFingerprintModal.vue'
@@ -625,6 +634,7 @@ const selTiers = computed<string[]>(() => {
   return [...tiers]
 })
 const showCreate = ref(false)
+const showTextImport = ref(false)
 const showEdit = ref(false)
 const loginInfoAccount = ref<Account | null>(null)
 const showSync = ref(false)
@@ -773,6 +783,7 @@ const buildDefaultTodayStats = (): WindowStats => ({
 })
 
 const accountSupportsBatchUsage = (account: Account) => {
+  if (account.credentials_status?.login_only) return false
   if (account.platform === 'anthropic') {
     return account.type === 'oauth' || account.type === 'setup-token'
   }
@@ -1315,6 +1326,7 @@ watch(upstreamBillingNow, () => {
 const isAnyModalOpen = computed(() => {
   return (
     showCreate.value ||
+    showTextImport.value ||
     showEdit.value ||
     showSync.value ||
     showImportData.value ||

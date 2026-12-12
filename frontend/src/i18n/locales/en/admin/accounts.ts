@@ -1,5 +1,15 @@
 export default {
     accounts: {
+      textImport: {
+        title: 'Add from text', lines: 'Accounts (one per line, up to 100)',
+        example: 'Username----Password---2FA secret',
+        hint: 'Use a Base32 secret or TOTP URI. Only login details are saved. Accounts start inactive with scheduling off. No automatic authentication.',
+        submit: 'Add accounts ({count})', success: 'Accounts added: {count}', pending: 'Setup pending',
+        line: 'Line {line}:', format: 'Use Username----Password---2FA secret. All three fields are required.',
+        invalid: 'Check the 2FA secret and keep each field within 4096 bytes.', duplicate: 'Duplicate username in this batch.',
+        limit: 'Add up to 100 accounts at once.', save: 'Could not save. Please retry.', failed: 'Submission failed. Please retry.',
+        partial: 'Only unsaved accounts remain in the text box. Line numbers refer to the original input.'
+      },
       loginInfo: {
         title: 'Login details', view: 'View login details and verification code', username: 'Login / Email', password: 'Login password',
         secret: '2FA secret', secretPlaceholder: 'Base32 secret or otpauth://totp/ URI',

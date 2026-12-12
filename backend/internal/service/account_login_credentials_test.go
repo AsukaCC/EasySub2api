@@ -7,8 +7,41 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/AsukaCC/EasySub2api/internal/domain"
 	"github.com/stretchr/testify/require"
 )
+
+func TestAccountLoginRecordCreateAndEdit(t *testing.T) {
+	for _, platform := range domain.AccountPlatforms {
+		t.Run(platform, func(t *testing.T) {
+			repo := &accountRepoStubForBulkUpdate{createID: "1"}
+			svc := &adminServiceImpl{accountRepo: repo}
+			record := &AccountLoginRecord{Username: "demo", Password: " pass ", TOTP: "my======"}
+			a, err := svc.CreateAccount(context.Background(), &CreateAccountInput{
+				Platform: platform, LoginRecord: record, GroupIDs: []string{"ignored"},
+				Credentials: map[string]any{"api_key": "ignored"},
+			})
+			require.NoError(t, err)
+			require.True(t, repo.createAccount.IsLoginRecord())
+			require.False(t, a.Schedulable)
+			require.Empty(t, repo.bindGroupsCalls)
+			require.Equal(t, map[string]any{"login_username": "demo", "login_password": " pass ", "login_totp_secret": "MY"}, a.Credentials)
+			repo.getByIDAccounts = map[string]*Account{"1": a}
+			_, err = svc.UpdateAccount(context.Background(), a.ID, &UpdateAccountInput{Name: "renamed", Credentials: map[string]any{"login_password": "new"}})
+			require.NoError(t, err)
+			require.Equal(t, "renamed", repo.updatedAccounts[0].Name)
+			require.Equal(t, "MY", repo.updatedAccounts[0].GetCredential(AccountLoginTOTPKey))
+			if a.IsOpenCodeGo() {
+				_, err = svc.UpdateAccount(context.Background(), a.ID, &UpdateAccountInput{Status: StatusActive})
+				require.Error(t, err)
+				a.Status = accountStatusInactive
+				a.Credentials["api_key"] = "configured"
+				_, err = svc.UpdateAccount(context.Background(), a.ID, &UpdateAccountInput{Credentials: map[string]any{"api_key": ""}})
+				require.Error(t, err)
+			}
+		})
+	}
+}
 
 func TestAccountLoginCredentialsValidation(t *testing.T) {
 	for _, value := range []string{

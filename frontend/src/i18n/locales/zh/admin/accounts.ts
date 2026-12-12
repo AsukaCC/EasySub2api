@@ -1,5 +1,15 @@
 export default {
     accounts: {
+      textImport: {
+        title: '文本批量添加', lines: '账号文本（每行一个，最多 100 个）',
+        example: '账号----密码---2FA密钥',
+        hint: '2FA 支持 Base32 密钥或 TOTP 链接。仅保存登录资料，账号默认停用、关闭调度，不自动认证。',
+        submit: '添加 {count} 个账号', success: '已添加 {count} 个账号', pending: '待配置',
+        line: '第 {line} 行：', format: '请按「账号----密码---2FA密钥」填写，三项均不能为空。',
+        invalid: '请检查 2FA 密钥，每项最多 4096 字节。', duplicate: '账号在本批次中重复。',
+        limit: '每次最多添加 100 个账号。', save: '保存失败，请重试。', failed: '提交失败，请重试。',
+        partial: '输入框中仅保留保存失败的账号，下方显示原始行号。'
+      },
       loginInfo: {
         title: '登录资料', view: '查看登录资料与验证码', username: '登录账号 / 邮箱', password: '登录密码',
         secret: '2FA 密钥', secretPlaceholder: 'Base32 密钥或 otpauth://totp/ 链接',
