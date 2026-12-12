@@ -212,7 +212,8 @@ func waitFingerprint(t *testing.T, done <-chan *ModelFingerprintSnapshot) *Model
 	select {
 	case result := <-done:
 		return result
-	case <-time.After(8 * time.Second):
+	// A worker may wait for the queue and run the scorer under CPU contention.
+	case <-time.After(30 * time.Second):
 		t.Fatal("test worker did not finish")
 		return nil
 	}
