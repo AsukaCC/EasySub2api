@@ -140,7 +140,8 @@ func (r *codexCreditResolver) refresh(ctx context.Context, id string) codexCredi
 	case <-ctx.Done():
 		return codexCreditObservation{}
 	case res := <-result:
-		return res.Val.(codexCreditObservation)
+		observation, _ := res.Val.(codexCreditObservation)
+		return observation
 	}
 }
 
@@ -196,7 +197,8 @@ func codexCreditsAllowed(ctx context.Context, a *Account, now time.Time) bool {
 		return positive
 	}
 	if value, ok := pass.resolver.cache.Get(a.ID); ok {
-		return value.(codexCreditObservation).allows(a, now)
+		observation, _ := value.(codexCreditObservation)
+		return observation.allows(a, now)
 	}
 	// Bound the aggregate wait even if a large pool has no credit snapshots.
 	if pass.deadline.IsZero() {
