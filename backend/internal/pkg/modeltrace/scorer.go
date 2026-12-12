@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -94,17 +93,17 @@ func Analyze(ctx context.Context, outputs [][]int) (*Result, error) {
 		if len(numbers) < 80 {
 			return nil, fmt.Errorf("insufficient numbers")
 		}
-		var text strings.Builder
+		text := make([]byte, 0, len(numbers)*4)
 		for i, n := range numbers {
 			if n < 1 || n > dimension {
 				return nil, fmt.Errorf("number out of range")
 			}
 			if i > 0 {
-				text.WriteByte(',')
+				text = append(text, ',')
 			}
-			text.WriteString(strconv.Itoa(n))
+			text = strconv.AppendInt(text, int64(n), 10)
 		}
-		texts = append(texts, map[string]string{"text": text.String()})
+		texts = append(texts, map[string]string{"text": string(text)})
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, scoringTimeout)
