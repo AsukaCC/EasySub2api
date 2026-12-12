@@ -5,10 +5,14 @@ package service
 import (
 	"context"
 	"errors"
+	"io"
+	"net/http"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/AsukaCC/EasySub2api/internal/pkg/tlsfingerprint"
 	"github.com/stretchr/testify/require"
 )
 
@@ -173,6 +177,82 @@ func TestModelFingerprintYieldsBetweenSamples(t *testing.T) {
 			require.Equal(t, 1, result.Completed)
 			require.Len(t, upstream.requests["one"], 1)
 			require.Len(t, svc.modelFingerprintUsage.(*fingerprintUsageStub).logs, 1)
+		})
+	}
+}
+
+type fingerprintQuotaTransport struct {
+	HTTPUpstream
+	calls    int
+	onSample func(*http.Response, int)
+}
+
+func (u *fingerprintQuotaTransport) DoWithTLS(req *http.Request, proxy, id string, concurrency int, profile *tlsfingerprint.Profile) (*http.Response, error) {
+	resp, err := u.HTTPUpstream.DoWithTLS(req, proxy, id, concurrency, profile)
+	if err == nil && req.Method == http.MethodPost {
+		u.calls++
+		u.onSample(resp, u.calls)
+	}
+	return resp, err
+}
+
+func TestModelFingerprintQuotaDuringSampling(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		native bool
+		stopAt int
+		want   string
+	}{
+		{"native 5h final header", true, 3, "quota_exhausted"},
+		{"API 7d first header", false, 1, "quota_exhausted"},
+		{"concurrent final update", true, 3, "quota_exhausted"},
+		{"usage limit", false, 1, "quota_exhausted"},
+		{"ordinary 429", false, 1, "upstream_failed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, repo, native := newFingerprintTestService(t)
+			ctx := context.Background()
+			require.NoError(t, repo.UpdateExtra(ctx, "one", map[string]any{"codex_5h_used_percent": 99.0, openaiQuotaCreditsKey: codexTestAccount("one", "5h", "67654").Extra[openaiQuotaCreditsKey]}))
+			transport := &fingerprintQuotaTransport{HTTPUpstream: &fingerprintAPITransport{}}
+			option := ModelFingerprintOptions{APIKeyID: "local-key", Protocol: "chat", Source: "scheduled"}
+			if tc.native {
+				svc.accountRepo = &nativeFingerprintRepo{repo}
+				native.responses = true
+				transport.HTTPUpstream = native
+				option.Protocol = "auto"
+			}
+			transport.onSample = func(resp *http.Response, turn int) {
+				if turn != tc.stopAt {
+					return
+				}
+				switch tc.name {
+				case "concurrent final update":
+					_ = repo.UpdateExtra(ctx, "one", map[string]any{"codex_7d_used_percent": 100.0})
+				case "usage limit", "ordinary 429":
+					resp.StatusCode = 429
+					if tc.name == "usage limit" {
+						resp.Body = io.NopCloser(strings.NewReader(`{"error":{"type":"usage_limit_reached"}}`))
+					}
+				default:
+					resp.Header.Set("x-codex-primary-used-percent", "100")
+					resp.Header.Set("x-codex-primary-window-minutes", map[bool]string{true: "300", false: "10080"}[tc.native])
+					resp.Header.Set("x-codex-primary-reset-after-seconds", "3600")
+				}
+			}
+			svc.httpUpstream = transport
+			_, err := svc.StartModelFingerprint(ctx, "one", "gpt-6-astra", "admin", option)
+			require.NoError(t, err)
+			got := waitFingerprint(t, repo.done)
+			require.Equal(t, tc.want, got.Error)
+			if tc.want == "quota_exhausted" {
+				require.Equal(t, "skipped", got.Status)
+			} else {
+				require.Equal(t, "failed", got.Status)
+			}
+			require.Nil(t, got.Result)
+			require.Equal(t, tc.stopAt, got.Completed)
+			require.Equal(t, tc.stopAt, transport.calls)
+			require.Len(t, svc.modelFingerprintUsage.(*fingerprintUsageStub).logs, tc.stopAt)
 		})
 	}
 }

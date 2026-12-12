@@ -398,6 +398,7 @@ func (s *defaultOpenAIAccountScheduler) Select(
 		s.metrics.recordSelect(decision)
 	}()
 
+	ctx = s.service.withCodexCreditPass(ctx)
 	previousResponseID := strings.TrimSpace(req.PreviousResponseID)
 	if previousResponseID != "" && NormalizeOpenAICompatiblePlatform(req.Platform) == PlatformOpenAI &&
 		!req.PreviousResponseCanMove {
@@ -437,9 +438,7 @@ func (s *defaultOpenAIAccountScheduler) Select(
 		}
 	}
 
-	selection, decision, err := s.service.selectWithCodexCreditDecision(ctx, func(ctx context.Context) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
-		return s.selectWithAffinity(ctx, req)
-	})
+	selection, decision, err := s.selectWithAffinity(ctx, req)
 	return selection, decision, err
 }
 
@@ -2100,17 +2099,7 @@ func (s *OpenAIGatewayService) selectAccountWithScheduler(
 	previousResponseCanMove bool,
 	useUpstreamTokenCost bool,
 ) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
-	return s.selectWithCodexCreditDecision(ctx, func(ctx context.Context) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
-		return s.selectAccountAcrossGroups(ctx, groupID, previousResponseID, sessionHash, requestedModel, excludedIDs, requiredTransport, requiredCapability, requiredImageCapability, requireCompact, platform, previousResponseCanMove, useUpstreamTokenCost)
-	})
-}
-
-func (s *OpenAIGatewayService) selectAccountAcrossGroups(
-	ctx context.Context, groupID *string, previousResponseID, sessionHash, requestedModel string,
-	excludedIDs map[string]struct{}, requiredTransport OpenAIUpstreamTransport,
-	requiredCapability OpenAIEndpointCapability, requiredImageCapability OpenAIImagesCapability,
-	requireCompact bool, platform string, previousResponseCanMove, useUpstreamTokenCost bool,
-) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
+	ctx = s.withCodexCreditPass(ctx)
 	groupIDs := apiKeyGroupIDsFromContext(ctx, groupID)
 	userID, _ := ctx.Value(ctxkey.UserID).(string)
 	if s.userLevelService != nil && strings.TrimSpace(userID) != "" && len(groupIDs) > 0 {

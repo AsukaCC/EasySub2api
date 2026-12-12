@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"math"
 	"strconv"
@@ -21,7 +20,7 @@ const (
 )
 
 // An old usage sample can still identify an exhausted weekly window. Once its
-// reset passes it must no longer force the account into the paid pool.
+// reset passes it must no longer require credits for the account.
 func codexPlanExhausted(a *Account, now time.Time) bool {
 	if a == nil || !a.IsOpenAIOAuth() || a.IsCredentialShadow() || len(a.Extra) == 0 {
 		return false
@@ -86,18 +85,15 @@ type codexCreditObservation struct {
 	windows  map[string]any
 }
 
-func (o codexCreditObservation) allows(a *Account, now time.Time) bool {
-	if len(o.windows) > 0 && parseExtraTime(a.Extra["codex_usage_updated_at"]).Unix() <= o.snapshot.FetchedAt {
-		copy := *a
-		copy.Extra = make(map[string]any, len(a.Extra)+len(o.windows))
-		mergeAccountExtra(&copy, a.Extra)
-		mergeAccountExtra(&copy, o.windows)
-		if !codexPlanExhausted(&copy, now) {
-			return true
-		}
+func (o codexCreditObservation) withUsage(a *Account) *Account {
+	if len(o.windows) == 0 || parseExtraTime(a.Extra["codex_usage_updated_at"]).Unix() > o.snapshot.FetchedAt {
+		return a
 	}
-	positive, _ := codexCreditStatus(o.snapshot, now)
-	return positive
+	updated := *a
+	updated.Extra = make(map[string]any, len(a.Extra)+len(o.windows))
+	mergeAccountExtra(&updated, a.Extra)
+	mergeAccountExtra(&updated, o.windows)
+	return &updated
 }
 
 func (r *codexCreditResolver) refresh(ctx context.Context, id string) codexCreditObservation {
@@ -147,69 +143,49 @@ func (r *codexCreditResolver) refresh(ctx context.Context, id string) codexCredi
 
 type codexCreditPassKey struct{}
 
-// A pass belongs to one synchronous selection, including its sticky, capacity
-// and DB rechecks. Never spend credits just because a plan account must queue.
+// Share one probe budget across groups, sticky selection and DB rechecks.
 type codexCreditPass struct {
 	resolver *codexCreditResolver
-	deferred bool
-	paid     bool
 	deadline time.Time
 	probes   int
 }
 
-func selectWithCodexCredits[T any](ctx context.Context, resolver *codexCreditResolver, selectFn func(context.Context) (T, error)) (T, error) {
-	if ctx.Value(codexCreditPassKey{}) != nil {
-		return selectFn(ctx)
+func (s *OpenAIGatewayService) withCodexCreditPass(ctx context.Context) context.Context {
+	if s == nil || s.codexCredits == nil || ctx.Value(codexCreditPassKey{}) != nil {
+		return ctx
 	}
-	pass := &codexCreditPass{resolver: resolver}
-	ctx = context.WithValue(ctx, codexCreditPassKey{}, pass)
-	result, err := selectFn(ctx)
-	if !pass.deferred || ctx.Err() != nil || (!errors.Is(err, ErrNoAvailableAccounts) && !errors.Is(err, ErrNoAvailableCompactAccounts)) {
-		return result, err
-	}
-	pass.paid = true
-	return selectFn(ctx)
+	return context.WithValue(ctx, codexCreditPassKey{}, &codexCreditPass{resolver: s.codexCredits})
 }
 
-func (s *OpenAIGatewayService) selectWithCodexCreditDecision(ctx context.Context, fn openAIAccountSelectFunc) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
-	var decision OpenAIAccountScheduleDecision
-	result, err := selectWithCodexCredits(ctx, s.codexCredits, func(ctx context.Context) (*AccountSelectionResult, error) {
-		var selection *AccountSelectionResult
-		var selectErr error
-		selection, decision, selectErr = fn(ctx)
-		return selection, selectErr
-	})
-	return result, decision, err
-}
-
-func codexCreditsAllowed(ctx context.Context, a *Account, now time.Time) bool {
+// Only look up credits after a quota gate would otherwise reject the account.
+// A refresh can also reveal that the plan has already reset.
+func resolveCodexCredits(ctx context.Context, a *Account, now time.Time) (updated *Account, positive, known bool) {
+	if positive, known := codexCreditStatus(codexCreditSnapshot(a), now); known {
+		return a, positive, true
+	}
 	pass, _ := ctx.Value(codexCreditPassKey{}).(*codexCreditPass)
-	snapshot := codexCreditSnapshot(a)
-	positive, known := codexCreditStatus(snapshot, now)
-	if pass == nil {
-		return positive
+	if pass == nil || ctx.Err() != nil {
+		return a, false, false
 	}
-	if !pass.paid {
-		pass.deferred = pass.deferred || positive || (!known && pass.resolver != nil)
-		return false
-	}
-	if known || pass.resolver == nil || ctx.Err() != nil {
-		return positive
-	}
-	if value, ok := pass.resolver.cache.Get(a.ID); ok {
+	obs := pass.observe(ctx, a.ID, now)
+	positive, known = codexCreditStatus(obs.snapshot, time.Now())
+	return obs.withUsage(a), positive, known
+}
+
+func (pass *codexCreditPass) observe(ctx context.Context, id string, now time.Time) codexCreditObservation {
+	if value, ok := pass.resolver.cache.Get(id); ok {
 		observation, _ := value.(codexCreditObservation)
-		return observation.allows(a, now)
+		return observation
 	}
 	// Bound the aggregate wait even if a large pool has no credit snapshots.
 	if pass.deadline.IsZero() {
 		pass.deadline = now.Add(codexCreditProbeTimeout)
 	}
 	if pass.probes >= 4 || !now.Before(pass.deadline) {
-		return false
+		return codexCreditObservation{}
 	}
 	pass.probes++
 	probeCtx, cancel := context.WithDeadline(ctx, pass.deadline)
 	defer cancel()
-	obs := pass.resolver.refresh(probeCtx, a.ID)
-	return obs.allows(a, time.Now())
+	return pass.resolver.refresh(probeCtx, id)
 }

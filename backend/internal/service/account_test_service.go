@@ -899,6 +899,9 @@ func (s *AccountTestService) testOpenAIAccountConnection(c *gin.Context, account
 
 	if isOAuth && s.accountRepo != nil {
 		if updates, err := extractOpenAICodexProbeUpdates(resp); err == nil && len(updates) > 0 {
+			if probe := fingerprintProbe(ctx); probe != nil {
+				probe.quotaExhausted = fingerprintQuotaExhausted(&Account{Extra: updates}, time.Now())
+			}
 			_ = s.accountRepo.UpdateExtra(ctx, account.ID, updates)
 			mergeAccountExtra(account, updates)
 		}
@@ -917,6 +920,9 @@ func (s *AccountTestService) testOpenAIAccountConnection(c *gin.Context, account
 			return s.testOpenAIAccountConnection(c, account, modelID, prompt, mode)
 		}
 		if resp.StatusCode == http.StatusTooManyRequests {
+			if probe := fingerprintProbe(ctx); probe != nil && gjson.GetBytes(body, "error.type").String() == "usage_limit_reached" {
+				probe.quotaExhausted = true
+			}
 			s.reconcileOpenAI429State(ctx, account, resp.Header, body)
 		}
 		// 401 Unauthorized: 标记账号为永久错误

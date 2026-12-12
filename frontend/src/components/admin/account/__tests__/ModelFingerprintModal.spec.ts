@@ -188,6 +188,25 @@ describe('Model fingerprint workflow', () => {
     expect(wrapper.text()).toContain('gpt-5.4')
   })
 
+  it.each(['5h', '7d'])('shows a current %s quota pause without changing historical failures', async window => {
+    const failed = { ...running, status: 'failed', error: 'analysis_failed', finished_at: running.started_at } as const
+    const extra = {
+      model_fingerprint: failed,
+      [`codex_${window}_used_percent`]: 100,
+      [`codex_${window}_reset_at`]: new Date(Date.now() + 1000).toISOString()
+    }
+    const wrapper = mount(ModelFingerprintCell, {
+      props: { account: { ...account('one'), extra } }, global: { stubs: { Icon: true } }
+    })
+    mounts.push(wrapper)
+    expect(wrapper.text()).toContain('fingerprint.quotaPaused')
+    expect(wrapper.text()).not.toContain('analysis_failed')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(wrapper.text()).toContain('fingerprint.errors.analysis_failed')
+    expect(wrapper.emitted('update')).toBeUndefined()
+    expect(startModelFingerprint).not.toHaveBeenCalled()
+  })
+
   it('shows only the highest share and expires saved list results exactly after 7 days', async () => {
     vi.setSystemTime(new Date('2026-09-27T23:59:59Z'))
     const wrapper = mount(ModelFingerprintCell, {

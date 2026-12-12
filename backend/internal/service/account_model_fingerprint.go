@@ -26,6 +26,10 @@ const modelFingerprintQueueTTL = 24 * time.Hour
 const modelFingerprintMaxTokens = 1536
 const modelFingerprintProbeTimeout = 90 * time.Second
 
+// Sampling can run concurrently. Serialize CPU-heavy scoring so jobs reuse
+// the embedded runtime and don't consume each other's scoring timeouts.
+var fingerprintScoringSlot = make(chan struct{}, 1)
+
 type ModelFingerprintSnapshot struct {
 	APIKeyID         string             `json:"api_key_id,omitempty"`
 	GroupID          *string            `json:"group_id,omitempty"`
@@ -307,6 +311,12 @@ func (s *AccountTestService) runModelFingerprintContext(parent context.Context, 
 			slog.Warn("model fingerprint usage could not be saved", "account_id", id, "job_id", snapshot.ID)
 			return
 		}
+		// Unlike preflight skips, a response reporting exhaustion has already
+		// consumed a request. Settle it before stopping retries and scoring.
+		if probe.quotaExhausted {
+			snapshot.Status, snapshot.Error = "skipped", "quota_exhausted"
+			return
+		}
 		turn++
 		if !probe.enough && (err != nil || probe.failed || timedOut || !probe.complete) {
 			snapshot.Status = "failed"
@@ -343,6 +353,18 @@ func (s *AccountTestService) runModelFingerprintContext(parent context.Context, 
 			break
 		}
 	}
+	if len(outputs) == modeltrace.QueryCount {
+		select {
+		case fingerprintScoringSlot <- struct{}{}:
+			defer func() { <-fingerprintScoringSlot }()
+		case <-ctx.Done():
+			return
+		}
+	}
+	if s.fingerprintQuotaReached(ctx, id) {
+		snapshot.Status, snapshot.Error = "skipped", "quota_exhausted"
+		return
+	}
 	if len(outputs) != modeltrace.QueryCount {
 		snapshot.Status = "failed"
 		snapshot.Error = "insufficient_samples"
@@ -350,8 +372,16 @@ func (s *AccountTestService) runModelFingerprintContext(parent context.Context, 
 	}
 	result, err := modeltrace.Analyze(ctx, outputs)
 	if err != nil {
+		if s.fingerprintQuotaReached(ctx, id) {
+			snapshot.Status, snapshot.Error = "skipped", "quota_exhausted"
+			return
+		}
+		slog.Warn("model fingerprint analysis failed", "account_id", id, "job_id", snapshot.ID, "error", err)
 		snapshot.Status = "failed"
 		snapshot.Error = "analysis_failed"
+		if errors.Is(err, context.DeadlineExceeded) {
+			snapshot.Error = "analysis_timeout"
+		}
 		return
 	}
 	snapshot.Result = result
@@ -366,6 +396,7 @@ type modelFingerprintConversation struct {
 	turns        []modelFingerprintTurn
 }
 type modelFingerprintProbe struct {
+	quotaExhausted bool
 	skipReason     string
 	apiKeyID       string
 	userID         string

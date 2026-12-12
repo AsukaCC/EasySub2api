@@ -45,6 +45,7 @@ export default {
         },
         noModels: 'No text models available', loadFailed: 'Could not load models. Please retry.',
         pollFailed: 'Status connection interrupted. Reconnecting.', startFailed: 'Could not queue the test. A queued or running test may already exist.',
+        quotaPaused: 'Quota exhausted. Attribution paused.',
         skips: {
           queue_expired: 'Skipped: queued for more than 24 hours',
           quota_exhausted: 'Skipped: 5-hour or 7-day quota exhausted',
@@ -56,6 +57,7 @@ export default {
           billing_failed: 'Billing eligibility or settlement failed. Check the balance, subscription, and API key quota.',
           preparation_failed: 'API key, upstream model or parameter validation failed',
           interrupted: 'Test interrupted. Run again.', timeout: 'Test timed out. The upstream request was canceled. Try again later.', upstream_failed: 'Upstream request failed',
+          analysis_timeout: 'Attribution timed out. Please retry later.',
           insufficient_samples: 'Fewer than 3 valid samples', analysis_failed: 'Attribution failed', internal_error: 'Test failed', save_failed: 'Could not save results'
         }
       },

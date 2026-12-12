@@ -47,7 +47,7 @@ shares.
   lease expires. A timed-out attempt cancels the request and ends the entire job
   with a timeout error, without retrying. Provider-side billing remains controlled
   by the upstream.
-- No tools are offered. ModelTrace scoring runs locally with a 15-second limit,
+- No tools are offered. ModelTrace scoring runs locally with a 30-second limit,
   without another model call or a Node.js dependency at runtime.
 - Uses the existing account-test credentials, proxy and transport. This consumes
   upstream account quota like a connectivity test and is not a user API-key usage

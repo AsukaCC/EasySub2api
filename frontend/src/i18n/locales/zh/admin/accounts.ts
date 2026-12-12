@@ -45,6 +45,7 @@ export default {
         },
         noModels: '没有可测试的文本模型', loadFailed: '模型列表加载失败，请重试。',
         pollFailed: '状态连接暂时中断，正在重连。', startFailed: '未能加入测试队列，请检查是否已有排队或运行中的测试。',
+        quotaPaused: '额度已用尽，暂停归因',
         skips: {
           queue_expired: '已跳过：排队超过 24 小时',
           quota_exhausted: '已跳过：5 小时或 7 天额度已用尽',
@@ -56,6 +57,7 @@ export default {
           billing_failed: '积分计费校验或结算失败，请检查余额、订阅及密钥额度',
           preparation_failed: 'API 密钥、上游模型或参数校验失败',
           interrupted: '测试中断，请重新测试', timeout: '测试超时，已取消上游请求，请稍后重试', upstream_failed: '上游调用失败',
+          analysis_timeout: '归因计算超时，请稍后重试',
           insufficient_samples: '有效样本不足 3 组', analysis_failed: '归因失败', internal_error: '测试异常', save_failed: '结果保存失败'
         }
       },

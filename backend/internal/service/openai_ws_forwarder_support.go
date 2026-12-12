@@ -396,6 +396,7 @@ func (s *OpenAIGatewayService) SelectAccountByPreviousResponseID(
 	// 分组利润控制：公共入口装门，保证不经 selectAccountWithScheduler
 	// 的调用方也无法绕过利润准入（scheduler 内部路径已在唯一调度入口装门）。
 	ctx = s.withOpenAIProfitControlGate(ctx, groupID)
+	ctx = s.withOpenAIQuotaAutoPauseContext(ctx)
 	return s.selectAccountByPreviousResponseIDForCapability(ctx, groupID, previousResponseID, requestedModel, excludedIDs, "", requireCompact)
 }
 
@@ -412,7 +413,7 @@ func (s *OpenAIGatewayService) selectAccountByPreviousResponseIDForCapability(
 		return nil, nil
 	}
 	// A non-movable response chain can only continue on its original account.
-	ctx = context.WithValue(ctx, codexCreditPassKey{}, &codexCreditPass{resolver: s.codexCredits, paid: true})
+	ctx = s.withCodexCreditPass(ctx)
 	accountID, account, responseID, store := s.resolveAccountByPreviousResponseIDForCapability(ctx, groupID, previousResponseID, requestedModel, excludedIDs, requiredCapability, requireCompact)
 	if accountID == "" || account == nil || store == nil {
 		return nil, nil

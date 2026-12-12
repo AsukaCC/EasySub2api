@@ -221,6 +221,28 @@ func (s *RateLimitService) ApplyAccountSchedulingThreshold(ctx context.Context, 
 		return false
 	}
 
+	// The platform threshold can run before the per-window quota check. Avoid
+	// parking a credit-backed account until reset, including on a transient
+	// probe failure. Explicit account limits still take precedence.
+	if account.IsOpenAIOAuth() && !account.IsCredentialShadow() {
+		if _, explicit := accountSchedulingThresholdOverride(account); !explicit {
+			updated, positive, known := resolveCodexCredits(ctx, account, now)
+			if positive {
+				return false
+			}
+			if updated != account {
+				now = time.Now().UTC()
+				decision = EvaluateAccountSchedulingThreshold(updated, thresholds, now)
+				if !decision.ShouldPause || decision.Until == nil || !decision.Until.After(now) {
+					return false
+				}
+			}
+			if !known && ctx.Value(codexCreditPassKey{}) != nil {
+				return true
+			}
+		}
+	}
+
 	reason := BuildDetailedAccountSchedulingThresholdReason(AccountSchedulingThresholdReasonInput{
 		Platform:         decision.Platform,
 		Window:           decision.Window,

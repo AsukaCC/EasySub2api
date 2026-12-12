@@ -14,7 +14,7 @@ import (
 )
 
 const Revision = "09a0ae5009d943aa6cb5dd3c914b83b7e70826ac"
-const scoringTimeout = 15 * time.Second
+const scoringTimeout = 30 * time.Second
 
 //go:embed unified_bank.json
 var bankJSON string

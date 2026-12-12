@@ -242,12 +242,20 @@ func (s *AccountTestService) testFingerprintAPI(c *gin.Context, account *Account
 		return fmt.Errorf("fingerprint upstream unavailable: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if account.IsOpenAI() {
+		if updates, _ := extractOpenAICodexProbeUpdates(resp); len(updates) != 0 {
+			p.quotaExhausted = fingerprintQuotaExhausted(&Account{Extra: updates}, time.Now())
+		}
+	}
 	if resp.StatusCode != http.StatusOK {
 		p.fatal = resp.StatusCode == 401 || resp.StatusCode == 403 || resp.StatusCode == 429
 		p.formatRejected = slices.Contains([]int{400, 404, 405, 422}, resp.StatusCode)
 		var data map[string]any
 		if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&data) == nil {
 			collectModelFingerprintUsage(ctx, data)
+			if apiErr, _ := data["error"].(map[string]any); account.IsOpenAI() && resp.StatusCode == http.StatusTooManyRequests && apiErr["type"] == "usage_limit_reached" {
+				p.quotaExhausted = true
+			}
 		}
 		return fmt.Errorf("fingerprint upstream HTTP %d", resp.StatusCode)
 	}

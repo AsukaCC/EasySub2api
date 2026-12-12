@@ -246,9 +246,8 @@ func (s *OpenAIGatewayService) SelectAccountForModel(ctx context.Context, groupI
 // SelectAccountForModelWithExclusions selects an account supporting the requested model while excluding specified accounts.
 // SelectAccountForModelWithExclusions 选择支持指定模型的账号，同时排除指定的账号。
 func (s *OpenAIGatewayService) SelectAccountForModelWithExclusions(ctx context.Context, groupID *string, sessionHash string, requestedModel string, excludedIDs map[string]struct{}) (*Account, error) {
-	return selectWithCodexCredits(s.withOpenAIQuotaAutoPauseContext(ctx), s.codexCredits, func(ctx context.Context) (*Account, error) {
-		return s.selectAccountForModelWithExclusions(ctx, groupID, PlatformOpenAI, sessionHash, requestedModel, excludedIDs, false, "", "", false)
-	})
+	ctx = s.withCodexCreditPass(s.withOpenAIQuotaAutoPauseContext(ctx))
+	return s.selectAccountForModelWithExclusions(ctx, groupID, PlatformOpenAI, sessionHash, requestedModel, excludedIDs, false, "", "", false)
 }
 
 // NormalizeOpenAICompatiblePlatform 保留 grok 与国产 OpenAI 兼容供应商（kimi/zhipu/
@@ -475,28 +474,57 @@ func shouldAutoPauseOpenAIAccountByQuota(ctx context.Context, account *Account) 
 		return false, openAIQuotaAutoPauseDecision{}
 	}
 	now := time.Now()
+	decision, checkCredits := openAIQuotaPause(ctx, account, now)
+	if checkCredits {
+		updated, positive, _ := resolveCodexCredits(ctx, account, now)
+		if updated != account {
+			decision, checkCredits = openAIQuotaPause(ctx, updated, time.Now())
+		}
+		if checkCredits && positive {
+			return false, decision
+		}
+	}
+	return decision.window != "", decision
+}
+
+// openAIQuotaPause separates a hard per-account pause from an inherited
+// threshold. A usable balance lets the account finish its own plan before
+// switching to credit scheduling. Check both windows before granting relief.
+func openAIQuotaPause(ctx context.Context, account *Account, now time.Time) (openAIQuotaAutoPauseDecision, bool) {
+	settings := openAIQuotaAutoPauseSettingsFromContext(ctx)
+	var inherited openAIQuotaAutoPauseDecision
+	for _, w := range []struct {
+		name     string
+		fallback float64
+	}{{"5h", settings.DefaultThreshold5h}, {"7d", settings.DefaultThreshold7d}} {
+		if resolveAccountExtraBool(account.Extra, "auto_pause_"+w.name+"_disabled") {
+			continue
+		}
+		threshold, _ := resolveAccountExtraNumber(account.Extra, "auto_pause_"+w.name+"_threshold")
+		explicit := threshold > 0
+		if !explicit {
+			threshold = w.fallback
+		}
+		threshold = clamp01(threshold)
+		if threshold <= 0 {
+			continue
+		}
+		usage, ok := resolveOpenAIQuotaUtilization(account.Extra, w.name, now)
+		if !ok || usage < threshold {
+			continue
+		}
+		decision := openAIQuotaAutoPauseDecision{window: w.name, threshold: threshold, utilization: usage}
+		if explicit && threshold < 1 {
+			return decision, false
+		}
+		if inherited.window == "" {
+			inherited = decision
+		}
+	}
 	if codexPlanExhausted(account, now) {
-		return !codexCreditsAllowed(ctx, account, now), openAIQuotaAutoPauseDecision{window: "credits", threshold: 1, utilization: 1}
+		return openAIQuotaAutoPauseDecision{window: "credits", threshold: 1, utilization: 1}, true
 	}
-	// Per-account explicit-disable flags must take precedence over the global default.
-	// Without these, leaving the account threshold blank means "use global default",
-	// so an admin has no way to exempt a single account from auto-pause once a global
-	// default exists. The disable flag is per-window so an account can opt out of
-	// only 5h or only 7d auto-pause.
-	disabled5h := resolveAccountExtraBool(account.Extra, "auto_pause_5h_disabled")
-	disabled7d := resolveAccountExtraBool(account.Extra, "auto_pause_7d_disabled")
-	threshold5h, threshold7d := resolveOpenAIQuotaAutoPauseThresholds(ctx, account)
-	if !disabled5h && threshold5h > 0 {
-		if utilization, ok := resolveOpenAIQuotaUtilization(account.Extra, "5h", now); ok && utilization >= threshold5h {
-			return true, openAIQuotaAutoPauseDecision{window: "5h", threshold: threshold5h, utilization: utilization}
-		}
-	}
-	if !disabled7d && threshold7d > 0 {
-		if utilization, ok := resolveOpenAIQuotaUtilization(account.Extra, "7d", now); ok && utilization >= threshold7d {
-			return true, openAIQuotaAutoPauseDecision{window: "7d", threshold: threshold7d, utilization: utilization}
-		}
-	}
-	return false, openAIQuotaAutoPauseDecision{}
+	return inherited, inherited.window != "" && account.IsOpenAIOAuth() && !account.IsCredentialShadow() && openAICodexSnapshotIdentityTrusted(account)
 }
 
 // resolveAccountExtraBool reads a bool-like value from account extra, tolerating
@@ -530,24 +558,6 @@ func resolveAccountExtraBool(extra map[string]any, key string) bool {
 		}
 	}
 	return false
-}
-
-func resolveOpenAIQuotaAutoPauseThresholds(ctx context.Context, account *Account) (float64, float64) {
-	threshold5h, _ := resolveAccountExtraNumber(account.Extra, "auto_pause_5h_threshold")
-	threshold7d, _ := resolveAccountExtraNumber(account.Extra, "auto_pause_7d_threshold")
-	threshold5h = clamp01(threshold5h)
-	threshold7d = clamp01(threshold7d)
-	if threshold5h > 0 && threshold7d > 0 {
-		return threshold5h, threshold7d
-	}
-	settings := openAIQuotaAutoPauseSettingsFromContext(ctx)
-	if threshold5h <= 0 {
-		threshold5h = clamp01(settings.DefaultThreshold5h)
-	}
-	if threshold7d <= 0 {
-		threshold7d = clamp01(settings.DefaultThreshold7d)
-	}
-	return threshold5h, threshold7d
 }
 
 func resolveAccountExtraNumber(extra map[string]any, keys ...string) (float64, bool) {
@@ -966,12 +976,7 @@ func (s *OpenAIGatewayService) isBetterAccount(candidate, current *Account) bool
 
 // SelectAccountWithLoadAwareness selects an account with load-awareness and wait plan.
 func (s *OpenAIGatewayService) SelectAccountWithLoadAwareness(ctx context.Context, groupID *string, sessionHash string, requestedModel string, excludedIDs map[string]struct{}) (*AccountSelectionResult, error) {
-	return selectWithCodexCredits(ctx, s.codexCredits, func(ctx context.Context) (*AccountSelectionResult, error) {
-		return s.selectWithLoadAcrossGroups(ctx, groupID, sessionHash, requestedModel, excludedIDs)
-	})
-}
-
-func (s *OpenAIGatewayService) selectWithLoadAcrossGroups(ctx context.Context, groupID *string, sessionHash string, requestedModel string, excludedIDs map[string]struct{}) (*AccountSelectionResult, error) {
+	ctx = s.withCodexCreditPass(ctx)
 	ctx = s.withOpenAIQuotaAutoPauseContext(ctx)
 	// 分组利润控制：legacy 公共入口同样装门，保证不经
 	// selectAccountWithScheduler 的调用方也无法绕过利润准入。
