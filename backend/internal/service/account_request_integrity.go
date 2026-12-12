@@ -8,8 +8,6 @@ import (
 
 const requestIntegrityModeKey = "request_integrity_mode"
 
-// Identity/TLS and request integrity are independent controls. Existing mode1
-// supplies the default; an administrator can explicitly turn the check off.
 func (a *Account) RequestIntegrityMode() string {
 	if a == nil || a.Platform != PlatformOpenAI {
 		return "off"
@@ -19,12 +17,6 @@ func (a *Account) RequestIntegrityMode() string {
 		case "off", "observe", "enforce":
 			return mode
 		}
-	}
-	if isMode1ProtectionEnabled(a) {
-		return "enforce"
-	}
-	if isOpenAIOAuthLike(a) && a.AntiDegradationEnabled() {
-		return "observe"
 	}
 	return "off"
 }

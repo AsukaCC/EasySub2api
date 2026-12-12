@@ -142,3 +142,24 @@ func TestScopedAdminGroupModelsAreExplicitAndScoped(t *testing.T) {
 	require.False(t, RouteAllowed(p, "DELETE", "/api/v1/admin/groups/:id"))
 	require.Error(t, ValidatePolicy(Policy{GlobalPermissions: []string{"groups.models.write"}}))
 }
+
+func TestScopedAdminLoginAndFingerprintRoutes(t *testing.T) {
+	const base = "/api/v1/admin/accounts/:id"
+	const fp = base + "/model-fingerprint"
+	for _, permission := range []string{"accounts.login.write", "accounts.fingerprint.read", "accounts.fingerprint.write", "accounts.credentials"} {
+		p := Policy{Rules: []Rule{{Permissions: []string{permission}, AccountTypes: []string{"oauth"}, AllGroups: true}}}
+		require.NoError(t, ValidatePolicy(p))
+		require.Equal(t, permission == "accounts.login.write" || permission == "accounts.credentials", RouteAllowed(p, "PUT", base))
+		require.Equal(t, permission == "accounts.login.write", RouteAllowed(p, "POST", "/api/v1/admin/accounts/bulk-update"))
+		require.False(t, RouteAllowed(p, "GET", base+"/login-credentials"))
+		for _, path := range []string{fp, fp + "/schedule", fp + "/history"} {
+			require.Equal(t, permission == "accounts.fingerprint.read", RouteAllowed(p, "GET", path), path)
+		}
+		for _, path := range []string{fp + "/api-keys", fp + "/models"} {
+			require.Equal(t, permission == "accounts.fingerprint.write", RouteAllowed(p, "GET", path), path)
+		}
+		require.Equal(t, permission == "accounts.fingerprint.write", RouteAllowed(p, "PUT", fp+"/schedule"))
+		require.False(t, RouteAllowed(p, "POST", fp))
+		require.False(t, RouteAllowed(p, "POST", fp+"/:job_id/cancel"))
+	}
+}

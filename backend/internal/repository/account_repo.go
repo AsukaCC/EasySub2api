@@ -143,7 +143,7 @@ func createAccountRecord(ctx context.Context, client *dbent.Client, account *ser
 	if account == nil {
 		return service.ErrAccountNilInput
 	}
-	service.PrepareNewAccountProtection(account)
+	service.PrepareNewAccountExtra(account)
 	if err := service.ValidateAccountProtectionConfiguration(account); err != nil {
 		return err
 	}
@@ -546,7 +546,7 @@ func (r *accountRepository) updateLockedAccount(
 		return nil, err
 	}
 	account.Extra = extra
-	if err := lockAccountProtection(ctx, client, account); err != nil {
+	if err := lockAccountFingerprintSeed(ctx, client, account); err != nil {
 		return nil, err
 	}
 	extra = account.Extra
@@ -2916,7 +2916,7 @@ func (r *accountRepository) UpdateExtra(ctx context.Context, id string, updates 
 			client = tx.Client()
 		}
 	}
-	extraExpression := preserveProtectionExtraSQL("COALESCE(extra, '{}'::jsonb) || $1::jsonb")
+	extraExpression := preserveFingerprintSeedSQL("COALESCE(extra, '{}'::jsonb) || $1::jsonb")
 	if clearProbeSnapshot {
 		extraExpression = "(" + extraExpression + ") - 'upstream_billing_probe'"
 	}
@@ -3190,7 +3190,7 @@ func (r *accountRepository) BulkUpdate(ctx context.Context, ids []string, update
 		}
 	}
 	if updates.Concurrency != nil {
-		setClauses = append(setClauses, "concurrency = CASE WHEN $"+itoa(idx)+" <= 0 AND extra #>> '{anti_degrade,enabled}' = 'true' THEN 16 ELSE $"+itoa(idx)+" END")
+		setClauses = append(setClauses, "concurrency = $"+itoa(idx))
 		args = append(args, *updates.Concurrency)
 		idx++
 	}
@@ -3371,7 +3371,7 @@ func (r *accountRepository) BulkUpdate(ctx context.Context, ids []string, update
 		if len(caseBranches) > 0 {
 			extraExpression = "CASE" + strings.Join(caseBranches, "") + " ELSE " + extraExpression + " END"
 		}
-		extraExpression = preserveProtectionExtraSQL(extraExpression)
+		extraExpression = preserveFingerprintSeedSQL(extraExpression)
 		if updates.EnsureCodexFingerprintSeed {
 			extraExpression = ensureCodexFingerprintSeedSQL(extraExpression)
 		}

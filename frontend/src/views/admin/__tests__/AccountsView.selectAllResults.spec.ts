@@ -81,7 +81,7 @@ const makeAccounts = (count: number) => Array.from({ length: count }, (_, index)
 
 const AccountBulkActionsBarStub = {
   props: ['selectedIds', 'totalResults', 'selectingAll', 'allResultsSelected'],
-  emits: ['select-all-results', 'select-page', 'clear', 'refresh-token'],
+  emits: ['select-all-results', 'select-page', 'clear', 'refresh-token', 'fingerprint'],
   template: `
     <div>
       <span data-test="selected-count">{{ selectedIds.length }}</span>
@@ -90,6 +90,7 @@ const AccountBulkActionsBarStub = {
       <button data-test="select-page" @click="$emit('select-page')">select page</button>
       <button data-test="select-all-results" @click="$emit('select-all-results')">select all</button>
       <button data-test="clear" @click="$emit('clear')">clear</button>
+      <button data-test="fingerprint" @click="$emit('fingerprint')">fingerprint</button>
       <button data-test="refresh-token" @click="$emit('refresh-token')">refresh token</button>
     </div>
   `
@@ -128,11 +129,11 @@ const mountView = () => mount(AccountsView, {
       TLSFingerprintProfilesModal: true,
       CreateAccountModal: true,
       EditAccountModal: true,
+      BulkFingerprintModal: true,
       BulkEditAccountModal: true,
       PlatformTypeBadge: true,
       AccountCapacityCell: true,
       AccountStatusIndicator: true,
-      AccountProtectionPanel: true,
       AccountTodayStatsCell: true,
       AccountGroupsCell: true,
       AccountUsageCell: true,
@@ -210,6 +211,24 @@ describe('admin AccountsView select all filtered results', () => {
       await flushPromises()
       expect(batchRefresh).toHaveBeenLastCalledWith(expectedIds)
     }
+    wrapper.unmount()
+  })
+
+  it('passes every filtered account to bulk attribution and keeps only failed rows selected', async () => {
+    const rows = makeAccounts(45)
+    listAccounts.mockImplementation(async (_, size) => ({ items: rows.slice(0, size), total: 45, page: 1, pages: Math.ceil(45 / size) }))
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('admin.accounts.textImport.title')
+    await wrapper.get('[data-test="select-all-results"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="fingerprint"]').trigger('click')
+    const modal = wrapper.getComponent({ name: 'BulkFingerprintModal' })
+    expect(modal.props('targets')).toEqual(rows.map(({ id, name }) => ({ id, name })))
+    modal.vm.$emit('saved', rows.slice(0, 44).map(row => row.id))
+    await flushPromises()
+    expect(wrapper.getComponent(AccountBulkActionsBarStub).props('selectedIds')).toEqual([45])
+    expect(modal.props('targets')).toHaveLength(45)
     wrapper.unmount()
   })
 

@@ -245,7 +245,7 @@ func (s *GatewayService) selectAccountWithLoadAwarenessForGroup(ctx context.Cont
 				account, useWaitFallback = keyWaitFallback, true
 			}
 
-			result, err := s.tryAcquireAccountSlot(keyCapture.context(ctx), account.ID, account.Mode1EffectiveConcurrency())
+			result, err := s.tryAcquireAccountSlot(keyCapture.context(ctx), account.ID, account.Concurrency)
 			if err == nil && result != nil && !result.Acquired && keyCapture.snapshot != nil && !useWaitFallback {
 				keyStickyBusy = keyStickyBusy || account.ID == stickyAccountID
 				if keyWaitFallback == nil {
@@ -284,7 +284,7 @@ func (s *GatewayService) selectAccountWithLoadAwarenessForGroup(ctx context.Cont
 				if waitingCount < cfg.StickySessionMaxWaiting {
 					return s.newSelectionResult(ctx, account, false, nil, &AccountWaitPlan{
 						AccountID:      account.ID,
-						MaxConcurrency: account.Mode1EffectiveConcurrency(),
+						MaxConcurrency: account.Concurrency,
 						Timeout:        cfg.StickySessionWaitTimeout,
 						MaxWaiting:     cfg.StickySessionMaxWaiting,
 					})
@@ -292,7 +292,7 @@ func (s *GatewayService) selectAccountWithLoadAwarenessForGroup(ctx context.Cont
 			}
 			return s.newSelectionResult(ctx, account, false, nil, &AccountWaitPlan{
 				AccountID:      account.ID,
-				MaxConcurrency: account.Mode1EffectiveConcurrency(),
+				MaxConcurrency: account.Concurrency,
 				Timeout:        cfg.FallbackWaitTimeout,
 				MaxWaiting:     cfg.FallbackMaxWaiting,
 			})
@@ -487,7 +487,7 @@ func (s *GatewayService) selectAccountWithLoadAwarenessForGroup(ctx context.Cont
 
 				// 4. 尝试获取槽位
 				for _, item := range routingAvailable {
-					result, err := s.tryAcquireAccountSlot(ctx, item.account.ID, item.account.Mode1EffectiveConcurrency())
+					result, err := s.tryAcquireAccountSlot(ctx, item.account.ID, item.account.Concurrency)
 					if err == nil && result.Acquired {
 						// 会话数量限制检查
 						if !s.checkAndRegisterSession(ctx, item.account, sessionHash) {
@@ -515,7 +515,7 @@ func (s *GatewayService) selectAccountWithLoadAwarenessForGroup(ctx context.Cont
 					}
 					return s.newSelectionResult(ctx, item.account, false, nil, &AccountWaitPlan{
 						AccountID:      item.account.ID,
-						MaxConcurrency: item.account.Mode1EffectiveConcurrency(),
+						MaxConcurrency: item.account.Concurrency,
 						Timeout:        cfg.StickySessionWaitTimeout,
 						MaxWaiting:     cfg.StickySessionMaxWaiting,
 					})
@@ -646,7 +646,7 @@ func (s *GatewayService) selectAccountWithLoadAwarenessForGroup(ctx context.Cont
 				break
 			}
 
-			result, err := s.tryAcquireAccountSlot(ctx, selected.account.ID, selected.account.Mode1EffectiveConcurrency())
+			result, err := s.tryAcquireAccountSlot(ctx, selected.account.ID, selected.account.Concurrency)
 			if err == nil && result.Acquired {
 				// 会话数量限制检查
 				if !s.checkAndRegisterSession(ctx, selected.account, sessionHash) {
@@ -689,7 +689,7 @@ func (s *GatewayService) selectAccountWithLoadAwarenessForGroup(ctx context.Cont
 		}
 		return s.newSelectionResult(ctx, acc, false, nil, &AccountWaitPlan{
 			AccountID:      acc.ID,
-			MaxConcurrency: acc.Mode1EffectiveConcurrency(),
+			MaxConcurrency: acc.Concurrency,
 			Timeout:        timeout,
 			MaxWaiting:     maxWaiting,
 		})
@@ -706,7 +706,7 @@ func (s *GatewayService) tryAcquireByLegacyOrder(ctx context.Context, candidates
 	preferActiveSession(ordered, sessionSchedulingPriorityID(ctx), schedulingAccount)
 
 	for _, acc := range ordered {
-		result, err := s.tryAcquireAccountSlot(ctx, acc.ID, acc.Mode1EffectiveConcurrency())
+		result, err := s.tryAcquireAccountSlot(ctx, acc.ID, acc.Concurrency)
 		if err == nil && result.Acquired {
 			// 会话数量限制检查
 			if !s.checkAndRegisterSession(ctx, acc, sessionHash) {

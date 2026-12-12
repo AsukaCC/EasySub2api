@@ -1262,10 +1262,6 @@ export interface GrokModelDiagnosticItem { requested: string; upstream?: string;
 export interface GrokModelDiagnostics { state: string; endpoint?: string; fetched_at?: string; expires_at?: string; models: string[]; last_attempt?: GrokCatalogAttempt; mappings: GrokModelDiagnosticItem[] }
 export interface Account {
   grok_model_diagnostics?: GrokModelDiagnostics
-  anti_degradation?: boolean
-  protection_scope?: string
-  protection_mode?: string
-  protection_policy_version?: number
   id: string
   name: string
   notes?: string | null

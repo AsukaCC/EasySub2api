@@ -2,10 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 
-// Protection settings have their own tests; avoid live preview requests and
-// their busy guard while testing account form persistence.
-vi.mock('../AccountProtectionPanel.vue', () => ({ default: { template: '<div />' } }))
-
 const { updateAccountMock, checkMixedChannelRiskMock, authIsSimpleMode, showErrorMock } = vi.hoisted(() => ({
   updateAccountMock: vi.fn(),
   checkMixedChannelRiskMock: vi.fn(),
@@ -296,6 +292,27 @@ describe('EditAccountModal', () => {
   beforeEach(() => {
     authIsSimpleMode.value = true
     showErrorMock.mockClear()
+  })
+
+  it.each(['off', 'device', 'session', 'full'])('saves the standalone Codex fingerprint selection %s on a previously managed account', async mode => {
+    const account = {
+      ...buildAccount(), type: 'oauth', anti_degradation: true, protection_scope: 'legacy',
+      extra: { codex_fingerprint_mode: 'session', unrelated_setting: true }
+    }
+    updateAccountMock.mockReset().mockResolvedValue(account)
+    checkMixedChannelRiskMock.mockResolvedValue({ has_risk: false })
+    const wrapper = mountModal(account)
+    expect(wrapper.text()).not.toContain('admin.accounts.protection.')
+    const selector = wrapper.get<HTMLSelectElement>('[data-testid="edit-codex-fingerprint-mode-select"]')
+    expect(selector.element.disabled).toBe(false)
+    expect(selector.element.value).toBe('session')
+    await selector.setValue(mode)
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock).toHaveBeenCalledTimes(1)
+    const extra = updateAccountMock.mock.calls[0][1].extra
+    expect(extra.codex_fingerprint_mode).toBe(mode === 'off' ? undefined : mode)
+    expect(extra.unrelated_setting).toBe(true)
   })
 
   it('reopening the same account rehydrates the OpenAI whitelist from props', async () => {

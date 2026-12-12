@@ -34,7 +34,7 @@ func (s *AntigravityGatewayService) testModelFingerprint(ctx context.Context, ac
 	if account.ProxyID != nil && account.Proxy != nil {
 		proxy = account.Proxy.URL()
 	}
-	resp, err := s.httpUpstream.Do(req, proxy, account.ID, account.Mode1EffectiveConcurrency())
+	resp, err := s.httpUpstream.Do(req, proxy, account.ID, account.Concurrency)
 	if err != nil {
 		return nil, err
 	}

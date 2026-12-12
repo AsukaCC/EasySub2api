@@ -511,9 +511,6 @@ func buildAccountForCreate(input *CreateAccountInput, accountExtra map[string]an
 }
 
 func (s *adminServiceImpl) CreateAccount(ctx context.Context, input *CreateAccountInput) (*Account, error) {
-	if input.LoginRecord != nil {
-		return s.createLoginRecord(ctx, input.Platform, *input.LoginRecord)
-	}
 	if err := NormalizeOpenAIModelForwardingCredentials(input.Platform, input.Credentials); err != nil {
 		return nil, err
 	}
@@ -762,7 +759,6 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id string, input *
 				normalizedExtra[key] = v
 			}
 		}
-		normalizedExtra = PreserveAccountProtection(ctx, account, normalizedExtra)
 		normalizedExtra = prepareCodexFingerprintExtraForUpdate(account, normalizedExtra)
 		account.Extra = normalizedExtra
 		// 校验并预计算固定时间重置的下次重置时间

@@ -142,6 +142,18 @@ export default {
       "label": "Write credentials (no read access)",
       "category": "Accounts"
     },
+    "accounts_dlogin_dwrite": {
+      "label": "Update login, password and 2FA (write only)",
+      "category": "Accounts"
+    },
+    "accounts_dfingerprint_dread": {
+      "label": "View model attribution results, history and schedules",
+      "category": "Accounts"
+    },
+    "accounts_dfingerprint_dwrite": {
+      "label": "Configure scheduled model attribution and list eligible keys and models",
+      "category": "Accounts"
+    },
     "accounts_dmodels_dwrite": {
       "label": "Edit account model allowlist IDs and mappings",
       "category": "Accounts"

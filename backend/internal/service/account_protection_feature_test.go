@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/AsukaCC/EasySub2api/internal/config"
 	"github.com/AsukaCC/EasySub2api/internal/pkg/claude"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
@@ -19,78 +18,35 @@ func protectionTestAccount(id string) *Account {
 		Credentials: map[string]any{"chatgpt_account_id": id}, Extra: map[string]any{}}
 }
 
-func TestProtectionNewAndExistingDefaults(t *testing.T) {
-	old := protectionTestAccount("old")
-	require.False(t, old.AntiDegradationEnabled())
-	require.Equal(t, "off", old.RequestIntegrityMode())
-	a := protectionTestAccount("new")
-	PrepareNewAccountProtection(a)
-	require.Equal(t, "legacy", a.ProtectionMode())
-	require.Equal(t, 16, a.Mode1EffectiveConcurrency())
-	require.Equal(t, "observe", a.RequestIntegrityMode())
-	require.NoError(t, ValidateAccountProtectionConfiguration(a))
-	a.Concurrency = 32
-	BoundAccountProtectionConcurrency(a)
-	require.Equal(t, 32, a.Mode1EffectiveConcurrency())
-	copy := *a
-	PrepareNewAccountProtection(&copy)
-	require.NotEqual(t, a.Extra[codexFingerprintSeedExtraKey], copy.Extra[codexFingerprintSeedExtraKey])
-	generic := &Account{Platform: PlatformGemini, Type: AccountTypeAPIKey}
-	PrepareNewAccountProtection(generic)
-	require.Equal(t, "generic_v1", generic.ProtectionScope())
-	require.False(t, generic.IsTLSFingerprintEnabled())
-}
-
-type protectionFeatureStore struct {
-	a      *Account
-	writes int
-}
-
-func (s *protectionFeatureStore) GetAccount(context.Context, string) (*Account, error) {
-	a := *s.a
-	return &a, nil
-}
-func (s *protectionFeatureStore) UpdateAccount(ctx context.Context, _ string, in *UpdateAccountInput) (*Account, error) {
-	_, ok := GetProtectionWriteExpectation(ctx)
-	if !ok {
-		panic("missing write expectation")
+func TestStandaloneCodexFingerprintOnCreate(t *testing.T) {
+	for _, mode := range []string{"", "off", "device", "session", "full"} {
+		t.Run("mode="+mode, func(t *testing.T) {
+			a := protectionTestAccount("new")
+			a.Extra = map[string]any{"anti_degradation": true, "anti_degrade": map[string]any{"enabled": true}, "protection_scope": "legacy", "unrelated": true}
+			if mode != "" {
+				a.Extra["codex_fingerprint_mode"] = mode
+			}
+			PrepareNewAccountExtra(a)
+			require.NoError(t, ValidateAccountProtectionConfiguration(a))
+			require.Equal(t, 0, a.Concurrency)
+			require.False(t, a.IsTLSFingerprintEnabled())
+			require.Equal(t, "off", a.RequestIntegrityMode())
+			require.Equal(t, true, a.Extra["unrelated"])
+			for _, key := range []string{"anti_degradation", "anti_degrade", "protection_scope"} {
+				require.NotContains(t, a.Extra, key)
+			}
+			if mode == "" || mode == "off" {
+				require.Equal(t, codexFingerprintOff, a.GetCodexFingerprintMode())
+				require.NotContains(t, a.Extra, codexFingerprintSeedExtraKey)
+				return
+			}
+			require.Equal(t, mode, string(a.GetCodexFingerprintMode()))
+			seed := requireValidCodexFingerprintSeed(t, a.Extra)
+			clone := *a
+			PrepareNewAccountExtra(&clone)
+			require.NotEqual(t, seed, requireValidCodexFingerprintSeed(t, clone.Extra))
+		})
 	}
-	a := *s.a
-	a.Extra = prepareCodexFingerprintExtraForUpdate(&a, in.Extra)
-	if in.Concurrency != nil {
-		a.Concurrency = *in.Concurrency
-	}
-	s.a = &a
-	s.writes++
-	return s.GetAccount(ctx, a.ID)
-}
-
-func TestProtectionTransitionsAndPreservation(t *testing.T) {
-	a := protectionTestAccount("a")
-	a.Concurrency = 7
-	store := &protectionFeatureStore{a: a}
-	svc := NewAntiDegradeService(store)
-	ctx := context.Background()
-	_, err := svc.ApplyAntiDegradeMode(ctx, a.ID, AntiDegradeModeLegacy)
-	require.NoError(t, err)
-	require.Equal(t, 1, store.writes)
-	_, err = svc.ApplyAntiDegradeMode(ctx, a.ID, AntiDegradeModeLegacy)
-	require.NoError(t, err)
-	require.Equal(t, 1, store.writes)
-	_, err = svc.ApplyAntiDegradeMode(ctx, a.ID, AntiDegradeMode1)
-	require.NoError(t, err)
-	require.Equal(t, 2, store.writes)
-	require.Equal(t, "enforce", store.a.RequestIntegrityMode())
-	preserved := PreserveAccountProtection(ctx, store.a, map[string]any{"anti_degradation": false, "enable_tls_fingerprint": true})
-	require.Equal(t, true, preserved["anti_degradation"])
-	require.Equal(t, false, preserved["enable_tls_fingerprint"])
-	_, err = svc.SetProtection(ctx, a.ID, false, false)
-	require.Error(t, err)
-	store.a.Concurrency = 12
-	_, err = svc.SetProtection(ctx, a.ID, false, true)
-	require.NoError(t, err)
-	require.Equal(t, 12, store.a.Concurrency)
-	require.False(t, store.a.AntiDegradationEnabled())
 }
 
 func TestProtectionNamespaceIndependentOfAPIKey(t *testing.T) {
@@ -182,17 +138,7 @@ func TestProtectionBridgeIdentityWithoutOriginator(t *testing.T) {
 	}
 }
 
-func TestProtectionTLSSelectionAndClaudeFloor(t *testing.T) {
-	a := protectionTestAccount("a")
-	PrepareNewAccountProtection(a)
-	p, err := protectedTLSProfile(a, true)
-	require.NoError(t, err)
-	require.NotNil(t, p)
-	p, err = protectedTLSProfile(a, false)
-	require.NoError(t, err)
-	require.Nil(t, p)
-	cfg := &config.Config{}
-	require.Equal(t, "standard", ResolveProtectionRuntime(a, cfg).EffectiveTLS)
+func TestProtectionClaudeFloor(t *testing.T) {
 	floor, changed := floorClaudeCLIUserAgentVersion("claude-cli/1.0.0 (custom, sdk)")
 	require.True(t, changed)
 	require.Equal(t, "claude-cli/"+claude.CLIVersion()+" (custom, sdk)", floor)

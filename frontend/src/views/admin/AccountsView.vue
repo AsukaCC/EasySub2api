@@ -16,12 +16,6 @@
             @refresh="handleManualRefresh"
             @create="showCreate = true"
           >
-            <template #beforeCreate>
-              <button type="button" class="views-admin-accounts-view__action btn btn-secondary" @click="showTextImport = true">
-                <Icon name="clipboard" size="sm" />
-                {{ t('admin.accounts.textImport.title') }}
-              </button>
-            </template>
             <template #after>
               <!-- Auto Refresh Dropdown -->
               <div class="views-admin-accounts-view__panel-2" ref="autoRefreshDropdownRef">
@@ -189,6 +183,7 @@
           @reset-status="handleBulkResetStatus"
           @refresh-token="handleBulkRefreshToken"
           @probe-upstream-billing="handleBulkProbeUpstreamBilling"
+          @fingerprint="openBulkFingerprint"
           @edit-selected="openBulkEditSelected"
           @edit-filtered="openBulkEditFiltered"
           @clear="clearSelection"
@@ -347,7 +342,7 @@
             </div>
           </template>
           <template #cell-usage="{ row }">
-            <span v-if="row.credentials_status?.login_only">{{ t('admin.accounts.textImport.pending') }}</span>
+            <span v-if="row.credentials_status?.login_only">{{ t('admin.accounts.loginInfo.pending') }}</span>
             <AccountUsageCell v-else
               :account="row"
               :today-stats="todayStatsByAccountId[String(row.id)] ?? null"
@@ -473,13 +468,14 @@
     </BaseDialog>
     <ReAuthAccountModal v-if="showReAuth && reAuthAcc" :key="reAuthAcc.id" :show="showReAuth" :account="reAuthAcc" @close="closeReAuthModal" @reauthorized="handleAccountUpdated" />
     <AccountTestModal :show="showTest" :account="testingAcc" @close="closeTestModal" />
+    <BulkFingerprintModal v-if="bulkFingerprintTargets.length" :targets="bulkFingerprintTargets"
+      @close="bulkFingerprintTargets = []" @saved="removeSelectedAccounts" />
     <ModelFingerprintModal :show="!!fingerprintAcc" :account="fingerprintAcc" @close="fingerprintAcc = null" @update="updateFingerprint" />
     <AccountStatsModal :show="showStats" :account="statsAcc" @close="closeStatsModal" />
     <ScheduledTestsPanel :show="showSchedulePanel" :account-id="scheduleAcc?.id ?? null" :model-options="scheduleModelOptions" @close="closeSchedulePanel" />
     <AccountActionMenu :show="menu.show" :account="menu.acc" :anchor-rect="menu.anchorRect" @close="menu.show = false" @test="handleTest" @fingerprint="handleFingerprint" @stats="handleViewStats" @schedule="handleSchedule" @duplicate="handleDuplicateAccount" @reauth="handleReAuth" @refresh-token="handleRefresh" @recover-state="handleRecoverState" @reset-quota="handleResetQuota" @set-privacy="handleSetPrivacy" @create-spark-shadow="handleCreateSparkShadow" />
     <SyncFromCrsModal :show="showSync" @close="showSync = false" @synced="reload" />
     <ImportDataModal :show="showImportData" @close="showImportData = false" @imported="handleDataImported" />
-    <TextAccountImportModal v-if="showTextImport" @close="showTextImport = false" @imported="reload" />
     <BulkEditAccountModal
       :show="showBulkEdit"
       :account-ids="selIds"
@@ -538,9 +534,9 @@ import AccountTableFilters from '@/components/admin/account/AccountTableFilters.
 import AccountBulkActionsBar from '@/components/admin/account/AccountBulkActionsBar.vue'
 import AccountActionMenu from '@/components/admin/account/AccountActionMenu.vue'
 import ImportDataModal from '@/components/admin/account/ImportDataModal.vue'
-import TextAccountImportModal from '@/components/admin/account/TextAccountImportModal.vue'
 import ReAuthAccountModal from '@/components/admin/account/ReAuthAccountModal.vue'
 import AccountTestModal from '@/components/admin/account/AccountTestModal.vue'
+import BulkFingerprintModal from '@/components/admin/account/BulkFingerprintModal.vue'
 import ModelFingerprintModal from '@/components/admin/account/ModelFingerprintModal.vue'
 import ModelFingerprintCell from '@/components/admin/account/ModelFingerprintCell.vue'
 import type { ModelFingerprintSnapshot } from '@/api/admin/modelFingerprint'
@@ -634,7 +630,6 @@ const selTiers = computed<string[]>(() => {
   return [...tiers]
 })
 const showCreate = ref(false)
-const showTextImport = ref(false)
 const showEdit = ref(false)
 const loginInfoAccount = ref<Account | null>(null)
 const showSync = ref(false)
@@ -648,6 +643,7 @@ const showDeleteDialog = ref(false)
 const showCreateShadowDialog = ref(false)
 const showReAuth = ref(false)
 const showTest = ref(false)
+const bulkFingerprintTargets = ref<Pick<Account, 'id' | 'name'>[]>([])
 const fingerprintAcc = ref<Account | null>(null)
 const handleFingerprint = (account: Account) => { fingerprintAcc.value = account }
 const updateFingerprint = (id: string, snapshot: ModelFingerprintSnapshot | null) => {
@@ -1326,7 +1322,6 @@ watch(upstreamBillingNow, () => {
 const isAnyModalOpen = computed(() => {
   return (
     showCreate.value ||
-    showTextImport.value ||
     showEdit.value ||
     showSync.value ||
     showImportData.value ||
@@ -1336,6 +1331,7 @@ const isAnyModalOpen = computed(() => {
     showDeleteDialog.value ||
     showReAuth.value ||
     showTest.value ||
+    bulkFingerprintTargets.value.length > 0 ||
     !!fingerprintAcc.value ||
     showStats.value ||
     showSchedulePanel.value ||
@@ -1983,6 +1979,18 @@ const buildBulkEditFilterSnapshot = () => {
   }
 }
 
+// Keep labels for off-page selections without retaining account credentials.
+let selectedNames = new Map<string, string>()
+watch([selIds, accounts], ([ids, rows]) => {
+  const names = new Map<string, string>()
+  for (const id of ids) names.set(id, selectedNames.get(id) || id)
+  for (const row of rows) if (names.has(row.id)) names.set(row.id, row.name)
+  selectedNames = names
+})
+const openBulkFingerprint = () => {
+  bulkFingerprintTargets.value = selIds.value.map(id => ({ id, name: selectedNames.get(id) || id }))
+}
+
 const handleSelectAllResults = async () => {
   if (selectingAllResults.value || pagination.total === 0) return
 
@@ -1990,12 +1998,18 @@ const handleSelectAllResults = async () => {
   const filters = buildBulkEditFilterSnapshot()
   selectingAllResults.value = true
   try {
+    const names = new Map<string, string>()
     const ids = await fetchAllAccountIds(
-      (page, pageSize, requestFilters) => adminAPI.accounts.list(page, pageSize, requestFilters),
+      async (page, pageSize, requestFilters) => {
+        const result = await adminAPI.accounts.list(page, pageSize, requestFilters)
+        for (const row of result.items) names.set(row.id, row.name)
+        return result
+      },
       filters
     )
     if (requestVersion !== selectionRequestVersion.value) return
 
+    selectedNames = names
     setSelectedIds(ids)
     selectedAllResultIDs.value = new Set(ids)
   } catch (error) {

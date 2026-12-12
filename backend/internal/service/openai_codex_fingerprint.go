@@ -106,6 +106,7 @@ func stripCodexFingerprintSeed(extra map[string]any) map[string]any {
 		return nil
 	}
 	stripped := maps.Clone(extra)
+	removeRetiredProtectionSettings(stripped)
 	delete(stripped, codexFingerprintSeedExtraKey)
 	return stripped
 }
@@ -287,9 +288,6 @@ func resolveCodexFingerprintIDs(account *Account, clientSessionID string, mode c
 	if !ok {
 		return nil
 	}
-	if account.AntiDegradationEnabled() {
-		seed = codexAccountIdentityNamespace(account)
-	}
 
 	ids := &codexFingerprintIDs{
 		accountID:           account.ID,
@@ -298,9 +296,6 @@ func resolveCodexFingerprintIDs(account *Account, clientSessionID string, mode c
 	}
 
 	ids.installationID = resolveConvergedInstallationID(account, seed)
-	if account.AntiDegradationEnabled() {
-		ids.installationID = deriveStableUUIDv4("protected-installation:" + seed)
-	}
 	if ids.installationID == "" {
 		return nil
 	}

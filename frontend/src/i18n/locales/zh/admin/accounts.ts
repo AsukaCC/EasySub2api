@@ -1,16 +1,7 @@
 export default {
     accounts: {
-      textImport: {
-        title: '文本批量添加', lines: '账号文本（每行一个，最多 100 个）',
-        example: '账号----密码----2FA密钥',
-        hint: '2FA 支持 Base32 密钥或 TOTP 链接。仅保存登录资料，账号默认停用、关闭调度，不自动认证。',
-        submit: '添加 {count} 个账号', success: '已添加 {count} 个账号', pending: '待配置',
-        line: '第 {line} 行：', format: '请按「账号----密码----2FA密钥」填写，三项均不能为空。',
-        invalid: '请检查 2FA 密钥，每项最多 4096 字节。', duplicate: '账号在本批次中重复。',
-        limit: '每次最多添加 100 个账号。', save: '保存失败，请重试。', failed: '提交失败，请重试。',
-        partial: '输入框中仅保留保存失败的账号，下方显示原始行号。'
-      },
       loginInfo: {
+        pending: '待配置',
         title: '登录资料', view: '查看登录资料与验证码', username: '登录账号 / 邮箱', password: '登录密码',
         secret: '2FA 密钥', secretPlaceholder: 'Base32 密钥或 otpauth://totp/ 链接',
         code: '动态验证码', remaining: '{seconds} 秒后更新', show: '显示', hide: '隐藏',
@@ -18,6 +9,14 @@ export default {
         loadFailed: '登录资料加载失败，请重试'
       },
       fingerprint: {
+        bulk: {
+          title: '批量设置模型归因', enable: '启用或更新定时测试', disable: '停用定时测试',
+          keepOptions: '保留每个账号的密钥、模型和测试时段。已停用的账号无需更改。',
+          reference: '参考账号', hint: '从参考账号选择密钥和模型。保存后将覆盖所选账号的定时配置，不会立即发起测试。OAuth 等账号请选自动识别格式。',
+          apply: '应用到 {count} 个账号', progress: '共 {total} 个账号，成功 {success} 个，失败 {failed} 个。失败的账号会保留勾选。', done: '已应用',
+          groupMismatch: '密钥未绑定包含该账号的有效分组', modelMismatch: '该账号不支持所选模型',
+          effortMismatch: '该模型不支持所选思考强度', protocolMismatch: '该账号不支持所选请求格式，请选择自动识别'
+        },
         queued: '排队中', cancelTest: '取消 / 中断测试', cancelled: '测试已取消', cancelFailed: '取消失败，请重试',
         queue: { workers_busy: '排队中：等待测试名额', account_busy: '排队中：等待账号空闲' },
         title: '模型指纹测试', attribution: '模型归因', start: '开始测试', notTested: '未测试',
@@ -61,7 +60,6 @@ export default {
           insufficient_samples: '有效样本不足 3 组', analysis_failed: '归因失败', internal_error: '测试异常', save_failed: '结果保存失败'
         }
       },
-      protection: {"title":"账号保护","strategy":"保护策略","preview":"预览","integrity":"请求完整性","off":"关闭","observe":"仅观察","enforce":"严格拦截","diagnostics":"诊断策略","configuredTLS":"配置 TLS","effectiveTLS":"生效传输","observation":"握手观测","observed":"已观测","unverified":"未观测","concurrency":"并发上限","disableConfirm":"关闭保护并还原已保存的身份与传输配置？当前并发设置保持不变。","applyConfirm":"确认应用所选账号保护配置？","batch":"批量开启保护","batchResult":"已开启：{success}；失败：{failed}","modes":{"legacy":"初代兼容","mode1":"兼容架构 v3","mode2":"完整收敛","minimal_compat":"设备兼容","session_standard":"会话兼容","tls_node24":"Node.js 24 对照","low_concurrency":"低并发","generic":"通用并发保护","disabled":"已关闭"}},
       opencode: { mode: '账号模式', protocol: '上游协议', adaptive: '按模型自动选择', rules: '模型协议规则', defaults: '恢复默认', pattern: '模型匹配规则', addRule: '添加规则', monthly: '每月' },
       title: '账号管理',
       description: '管理 AI 平台账号和 Cookie',

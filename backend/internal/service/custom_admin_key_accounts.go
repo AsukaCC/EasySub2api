@@ -73,6 +73,17 @@ func scopedAccountFieldPermissions(fields map[string]json.RawMessage, create boo
 				return nil, infraerrors.BadRequest("SCOPED_ACCOUNT_CREDENTIALS", "凭证格式无效")
 			}
 			for name, value := range credentials {
+				if name == AccountLoginUsernameKey || name == AccountLoginPasswordKey || name == AccountLoginTOTPKey {
+					if create {
+						return nil, infraerrors.BadRequest("SCOPED_ACCOUNT_FIELD", "登录资料仅支持更新已有账户")
+					}
+					var text *string
+					if json.Unmarshal(value, &text) != nil || text == nil || len(*text) > 4096 {
+						return nil, infraerrors.BadRequest("SCOPED_ACCOUNT_LOGIN", "登录资料格式无效")
+					}
+					permissions = append(permissions, "accounts.login.write")
+					continue
+				}
 				if name == "expires_at" {
 					var expires int64
 					if string(value) == "null" || json.Unmarshal(value, &expires) != nil || expires < 0 {

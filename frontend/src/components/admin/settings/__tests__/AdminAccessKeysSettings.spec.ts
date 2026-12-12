@@ -33,6 +33,31 @@ describe('管理员受限密钥配置', () => {
     expect(en.modelAllowlistHint).toContain('display')
     expect(zh.modelAllowlistHint).toContain('展示')
   })
+  it('登录资料写入和模型归因读写可按账号范围单独授权', async () => {
+    const ids = ['accounts.login.write', 'accounts.fingerprint.read', 'accounts.fingerprint.write']
+    mocks.list.mockResolvedValueOnce({ items: [], permissions: ids.map(id => ({ id, scope: 'account', category: '账户' })) })
+    mocks.create.mockResolvedValue({ key: 'once-secret', item: { id: '1' } })
+    const wrapper = mountSettings()
+    await flushPromises()
+    await wrapper.get('[data-test="create"]').trigger('click')
+    await wrapper.get('[data-test="name"]').setValue('账号资料管理')
+    await wrapper.get('[data-test="groups-0"]').setValue(['7'])
+    await wrapper.get('input[value="oauth"]').setValue(true)
+    for (const id of ids) {
+      const key = id.replace(/\./g, '_d') as keyof typeof zh.permissions
+      expect(wrapper.text()).toContain(zh.permissions[key].label)
+      expect(en.permissions[key].label).toBeTruthy()
+      expect((wrapper.get(`input[value="${id}"]`).element as HTMLInputElement).checked).toBe(false)
+    }
+    await wrapper.get('input[value="accounts.login.write"]').setValue(true)
+    await wrapper.get('input[value="accounts.fingerprint.read"]').setValue(true)
+    await wrapper.get('[data-test="save"]').trigger('click')
+    await flushPromises()
+    expect(mocks.create.mock.calls[0][0].policy.rules[0]).toMatchObject({
+      group_ids: ['7'], account_types: ['oauth'], permissions: ids.slice(0, 2)
+    })
+    wrapper.unmount()
+  })
   it('加载失败时不允许创建密钥', async () => {
     mocks.list.mockRejectedValueOnce(new Error('加载失败'))
     const wrapper = mountSettings()

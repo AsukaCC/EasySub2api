@@ -1,16 +1,13 @@
 package service
 
 import (
-	"context"
 	"encoding/base32"
 	"net/url"
 	"strconv"
 	"strings"
 	"unicode"
 
-	"github.com/AsukaCC/EasySub2api/internal/domain"
 	apperrors "github.com/AsukaCC/EasySub2api/internal/pkg/errors"
-	"github.com/google/uuid"
 )
 
 const accountStatusInactive = "inactive"
@@ -18,54 +15,9 @@ const AccountLoginUsernameKey = "login_username"
 const AccountLoginPasswordKey = "login_password"
 const AccountLoginTOTPKey = "login_totp_secret"
 
-type AccountLoginRecord struct {
-	Username string `json:"login_username"`
-	Password string `json:"login_password"`
-	TOTP     string `json:"login_totp_secret"`
-}
-
-func (r AccountLoginRecord) Credentials() (map[string]any, error) {
-	username := strings.TrimSpace(r.Username)
-	if username == "" || strings.TrimSpace(r.Password) == "" || strings.TrimSpace(r.TOTP) == "" {
-		return nil, apperrors.BadRequest("INVALID_ACCOUNT_LOGIN", "Missing login details")
-	}
-	credentials := map[string]any{AccountLoginUsernameKey: username, AccountLoginPasswordKey: r.Password, AccountLoginTOTPKey: r.TOTP}
-	if err := NormalizeAccountLoginCredentials(credentials); err != nil {
-		return nil, err
-	}
-	return credentials, nil
-}
-
 func (a *Account) IsLoginRecord() bool {
 	return a.Status == accountStatusInactive && a.GetCredential(AccountLoginUsernameKey) != "" &&
 		a.GetCredential("api_key") == "" && a.GetCredential("access_token") == "" && a.GetCredential("refresh_token") == ""
-}
-
-func (s *adminServiceImpl) createLoginRecord(ctx context.Context, platform string, record AccountLoginRecord) (*Account, error) {
-	if !domain.IsAccountPlatform(platform) {
-		return nil, apperrors.BadRequest("INVALID_ACCOUNT_PLATFORM", "Invalid account platform")
-	}
-	credentials, err := record.Credentials()
-	if err != nil {
-		return nil, err
-	}
-	// Account names are visible outside the audited login details dialog.
-	account := &Account{
-		Name: platform + "-" + uuid.NewString()[:8], Platform: platform, Type: AccountTypeAPIKey,
-		Credentials: credentials, Status: accountStatusInactive, Schedulable: false,
-		Concurrency: 10, Priority: 1, AutoPauseOnExpired: true,
-	}
-	switch platform {
-	case PlatformAnthropic, PlatformOpenAI, PlatformGemini, PlatformAntigravity, PlatformGrok:
-		account.Type = AccountTypeOAuth
-	}
-	if platform == PlatformGrok {
-		account.Concurrency = 1
-	}
-	if err := s.accountRepo.Create(ctx, account); err != nil {
-		return nil, err
-	}
-	return account, nil
 }
 
 // Login records are administrator notes, never upstream authentication inputs.

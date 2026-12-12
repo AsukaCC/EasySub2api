@@ -11,23 +11,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAccountLoginRecordCreateAndEdit(t *testing.T) {
+func TestExistingAccountLoginRecordEdit(t *testing.T) {
 	for _, platform := range domain.AccountPlatforms {
 		t.Run(platform, func(t *testing.T) {
-			repo := &accountRepoStubForBulkUpdate{createID: "1"}
+			a := &Account{ID: "1", Platform: platform, Type: AccountTypeAPIKey, Status: accountStatusInactive,
+				Credentials: map[string]any{AccountLoginUsernameKey: "demo", AccountLoginPasswordKey: " pass ", AccountLoginTOTPKey: "MY"}}
+			require.True(t, a.IsLoginRecord())
+			repo := &accountRepoStubForBulkUpdate{getByIDAccounts: map[string]*Account{"1": a}}
 			svc := &adminServiceImpl{accountRepo: repo}
-			record := &AccountLoginRecord{Username: "demo", Password: " pass ", TOTP: "my======"}
-			a, err := svc.CreateAccount(context.Background(), &CreateAccountInput{
-				Platform: platform, LoginRecord: record, GroupIDs: []string{"ignored"},
-				Credentials: map[string]any{"api_key": "ignored"},
-			})
-			require.NoError(t, err)
-			require.True(t, repo.createAccount.IsLoginRecord())
-			require.False(t, a.Schedulable)
-			require.Empty(t, repo.bindGroupsCalls)
-			require.Equal(t, map[string]any{"login_username": "demo", "login_password": " pass ", "login_totp_secret": "MY"}, a.Credentials)
-			repo.getByIDAccounts = map[string]*Account{"1": a}
-			_, err = svc.UpdateAccount(context.Background(), a.ID, &UpdateAccountInput{Name: "renamed", Credentials: map[string]any{"login_password": "new"}})
+			_, err := svc.UpdateAccount(context.Background(), a.ID, &UpdateAccountInput{Name: "renamed", Credentials: map[string]any{"login_password": "new"}})
 			require.NoError(t, err)
 			require.Equal(t, "renamed", repo.updatedAccounts[0].Name)
 			require.Equal(t, "MY", repo.updatedAccounts[0].GetCredential(AccountLoginTOTPKey))

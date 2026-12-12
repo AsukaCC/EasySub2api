@@ -102,7 +102,7 @@ func (h *AccountHandler) ScopedAdminKeyAccounts(c *gin.Context) {
 		h.scopedAdminImportCodexSession(c)
 		return
 	}
-	if h.scopedAdminStatistics(c) {
+	if h.scopedAdminFingerprint(c) || h.scopedAdminStatistics(c) {
 		return
 	}
 	api, ok := h.adminService.(service.ScopedAdminAccounts)

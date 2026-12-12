@@ -1,16 +1,7 @@
 export default {
     accounts: {
-      textImport: {
-        title: 'Add from text', lines: 'Accounts (one per line, up to 100)',
-        example: 'Username----Password----2FA secret',
-        hint: 'Use a Base32 secret or TOTP URI. Only login details are saved. Accounts start inactive with scheduling off. No automatic authentication.',
-        submit: 'Add accounts ({count})', success: 'Accounts added: {count}', pending: 'Setup pending',
-        line: 'Line {line}:', format: 'Use Username----Password----2FA secret. All three fields are required.',
-        invalid: 'Check the 2FA secret and keep each field within 4096 bytes.', duplicate: 'Duplicate username in this batch.',
-        limit: 'Add up to 100 accounts at once.', save: 'Could not save. Please retry.', failed: 'Submission failed. Please retry.',
-        partial: 'Only unsaved accounts remain in the text box. Line numbers refer to the original input.'
-      },
       loginInfo: {
+        pending: 'Setup pending',
         title: 'Login details', view: 'View login details and verification code', username: 'Login / Email', password: 'Login password',
         secret: '2FA secret', secretPlaceholder: 'Base32 secret or otpauth://totp/ URI',
         code: 'Verification code', remaining: 'Refreshes in {seconds}s', show: 'Show', hide: 'Hide',
@@ -18,6 +9,14 @@ export default {
         loadFailed: 'Could not load login details. Please retry.'
       },
       fingerprint: {
+        bulk: {
+          title: 'Bulk model attribution', enable: 'Enable or update scheduled tests', disable: 'Disable scheduled tests',
+          keepOptions: 'Each account keeps its key, model and test window. Disabled schedules remain unchanged.',
+          reference: 'Reference account', hint: 'Choose a key and model from the reference account. Saving replaces the selected schedules without starting a test. Use automatic detection for OAuth and other native accounts.',
+          apply: 'Apply to {count} accounts', progress: '{success} succeeded, {failed} failed out of {total}. Failed accounts stay selected.', done: 'Applied',
+          groupMismatch: 'The key has no active group containing this account', modelMismatch: 'Model unavailable for this account',
+          effortMismatch: 'Reasoning effort unsupported by this model', protocolMismatch: 'Unsupported protocol. Use automatic detection.'
+        },
         queued: 'Queued', cancelTest: 'Cancel / stop test', cancelled: 'Test cancelled', cancelFailed: 'Could not cancel. Please retry.',
         queue: { workers_busy: 'Queued: waiting for a test slot', account_busy: 'Queued: waiting for the account to become idle' },
         title: 'Model Fingerprint Test', attribution: 'Model Attribution', start: 'Start Test', notTested: 'Not tested',
@@ -61,7 +60,6 @@ export default {
           insufficient_samples: 'Fewer than 3 valid samples', analysis_failed: 'Attribution failed', internal_error: 'Test failed', save_failed: 'Could not save results'
         }
       },
-      protection: {"title":"Account protection","strategy":"Strategy","preview":"Preview","integrity":"Request integrity","off":"Off","observe":"Observe","enforce":"Enforce","diagnostics":"Diagnostic strategies","configuredTLS":"Configured TLS","effectiveTLS":"Effective transport","observation":"Handshake observation","observed":"Observed","unverified":"Not observed","concurrency":"Concurrency ceiling","disableConfirm":"Disable protection and restore the saved identity and transport settings? Current concurrency edits will be retained.","applyConfirm":"Apply the selected account protection settings?","batch":"Enable protection","batchResult":"Enabled: {success}; failed: {failed}","modes":{"legacy":"Legacy compatibility","mode1":"Compatibility v3","mode2":"Full convergence","minimal_compat":"Device compatibility","session_standard":"Session compatibility","tls_node24":"Node.js 24 comparison","low_concurrency":"Low concurrency","generic":"Concurrency protection","disabled":"Disabled"}},
       opencode: { mode: 'Account mode', protocol: 'Upstream protocol', adaptive: 'Automatic by model', rules: 'Model protocol rules', defaults: 'Restore defaults', pattern: 'Model pattern', addRule: 'Add rule', monthly: 'Monthly' },
       title: 'Account Management',
       description: 'Manage AI platform accounts and credentials',

@@ -102,7 +102,6 @@ function mountModal(account: any) {
     global: {
       stubs: {
         BaseDialog: BaseDialogStub,
-        AccountProtectionPanel: true,
         Select: true,
         Icon: true,
         ProxySelector: true,

@@ -6,6 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"entgo.io/ent/dialect"
+	entsql "entgo.io/ent/dialect/sql"
+	dbent "github.com/AsukaCC/EasySub2api/ent"
 	"github.com/AsukaCC/EasySub2api/internal/service"
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/require"
@@ -84,5 +87,24 @@ func TestModelFingerprintScheduleOnlyLoadsActiveAdminPlans(t *testing.T) {
 	require.Len(t, plans, 1)
 	require.Equal(t, "admin", plans[0].UserID)
 	require.Equal(t, "low", plans[0].Options.ReasoningEffort)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestScopedAdminFingerprintScheduleUsesAccountTransaction(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.Postgres, db)))
+	t.Cleanup(func() { _ = client.Close() })
+	mock.ExpectBegin()
+	tx, err := client.Tx(context.Background())
+	require.NoError(t, err)
+	ctx := dbent.NewTxContext(context.Background(), tx)
+	mock.ExpectExec("INSERT INTO model_fingerprint_schedules").WillReturnError(context.Canceled)
+	mock.ExpectRollback()
+	// No base executor: a schedule must always participate in the caller's transaction.
+	repo := &accountRepository{}
+	err = repo.SetModelFingerprintSchedule(ctx, &service.ModelFingerprintSchedule{AccountID: "account", UserID: "admin"})
+	require.ErrorIs(t, err, context.Canceled)
+	require.NoError(t, tx.Rollback())
 	require.NoError(t, mock.ExpectationsWereMet())
 }

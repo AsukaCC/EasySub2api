@@ -39,6 +39,10 @@ export interface FingerprintTimeWindow { start_hour: number; end_hour: number; t
 export interface FingerprintSchedule { enabled: boolean; options: FingerprintOptions; tests_per_day?: number; time_window?: FingerprintTimeWindow; next_run_at?: string }
 export interface FingerprintHistory { items: ModelFingerprintSnapshot[]; total: number; page: number; page_size: number }
 
+export function fingerprintDailyLimit(startHour: string, endHour: string) {
+  return Math.min(144, (Number(endHour) - Number(startHour)) * 60)
+}
+
 export async function startModelFingerprint(id: string, model: string, options?: Omit<FingerprintOptions, 'model_id'>) {
   const { data } = await apiClient.post<ModelFingerprintSnapshot>(`/admin/accounts/${id}/model-fingerprint`, { model_id: model, ...options })
   return data

@@ -29,6 +29,17 @@ describe('AccountBulkActionsBar', () => {
     expect(wrapper.emitted('select-all-results')).toHaveLength(1)
   })
 
+  it('only offers bulk attribution for selected accounts', async () => {
+    const wrapper = mount(AccountBulkActionsBar, {
+      props: { selectedIds: [], totalResults: 45, selectingAll: false, allResultsSelected: false }
+    })
+    const action = () => wrapper.findAll('button').find(item => item.text().includes('fingerprint.bulk.title'))
+    expect(action()).toBeUndefined()
+    await wrapper.setProps({ selectedIds: ['one'] })
+    await action()!.trigger('click')
+    expect(wrapper.emitted('fingerprint')).toHaveLength(1)
+  })
+
   it('preserves the upstream billing probe action from v0.1.166', async () => {
     const wrapper = mount(AccountBulkActionsBar, {
       props: {

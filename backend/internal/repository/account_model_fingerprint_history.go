@@ -94,7 +94,7 @@ func (r *accountRepository) SetModelFingerprintSchedule(ctx context.Context, pla
 	if err != nil {
 		return err
 	}
-	_, err = r.sql.ExecContext(ctx, `INSERT INTO model_fingerprint_schedules(account_id, user_id, enabled, options, next_run_at)
+	_, err = r.accountTransactionScope(ctx).sql.ExecContext(ctx, `INSERT INTO model_fingerprint_schedules(account_id, user_id, enabled, options, next_run_at)
  VALUES ($1,$2,$3,$4::jsonb,$5) ON CONFLICT(account_id) DO UPDATE
  SET user_id=EXCLUDED.user_id, enabled=EXCLUDED.enabled, options=EXCLUDED.options, next_run_at=EXCLUDED.next_run_at`, plan.AccountID, plan.UserID, plan.Enabled, string(body), plan.NextRunAt)
 	return err

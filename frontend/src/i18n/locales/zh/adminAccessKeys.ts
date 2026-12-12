@@ -142,6 +142,18 @@ export default {
       "label": "写入凭证（不包含读取）",
       "category": "账户"
     },
+    "accounts_dlogin_dwrite": {
+      "label": "更新登录账号、密码和 2FA（只写）",
+      "category": "账户"
+    },
+    "accounts_dfingerprint_dread": {
+      "label": "查看模型归因结果、历史和定时配置",
+      "category": "账户"
+    },
+    "accounts_dfingerprint_dwrite": {
+      "label": "设置模型归因定时测试及查询可用密钥和模型",
+      "category": "账户"
+    },
     "accounts_dmodels_dwrite": {
       "label": "编辑账户白名单模型 ID 与映射",
       "category": "账户"

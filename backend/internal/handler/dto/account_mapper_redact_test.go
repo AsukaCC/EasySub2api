@@ -11,7 +11,8 @@ import (
 )
 
 func TestModelFingerprintAccountMappingRetention(t *testing.T) {
-	for _, age := range []time.Duration{time.Hour, 2 * time.Hour, 3 * time.Hour} {
+	const retention = 7 * 24 * time.Hour
+	for _, age := range []time.Duration{time.Hour, 2 * time.Hour, 3 * time.Hour, retention - time.Minute, retention, retention + time.Minute} {
 		t.Run(age.String(), func(t *testing.T) {
 			finished := time.Now().Add(-age)
 			src := &service.Account{Extra: map[string]any{
@@ -20,7 +21,7 @@ func TestModelFingerprintAccountMappingRetention(t *testing.T) {
 			}}
 			got := AccountFromServiceShallow(src)
 			_, visible := got.Extra[service.ModelFingerprintExtraKey]
-			require.Equal(t, age < 2*time.Hour, visible)
+			require.Equal(t, age < retention, visible)
 			require.Equal(t, "kept", got.Extra["ordinary"])
 			require.Contains(t, src.Extra, service.ModelFingerprintExtraKey)
 		})

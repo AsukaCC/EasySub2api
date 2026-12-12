@@ -61,5 +61,5 @@ func (s *AccountTestService) doAccountTestWithProtection(req *http.Request, prox
 		applyCodexFingerprintHeaders(req.Header, ids)
 		applyCodexAccountIdentityHeaders(req.Header, source, "")
 	}
-	return s.httpUpstream.DoWithTLS(req, proxy, account.ID, account.Mode1EffectiveConcurrency(), profile)
+	return s.httpUpstream.DoWithTLS(req, proxy, account.ID, account.Concurrency, profile)
 }

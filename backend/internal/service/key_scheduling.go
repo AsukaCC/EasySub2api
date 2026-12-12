@@ -224,7 +224,7 @@ func setKeySchedulingPeers[T any](ctx context.Context, candidates []T, accountOf
 		for _, other := range candidates {
 			peer := accountOf(other)
 			if samePool(account, peer) {
-				pool = append(pool, AccountKeyPeer{ID: peer.ID, MaxConcurrency: peer.Mode1EffectiveConcurrency()})
+				pool = append(pool, AccountKeyPeer{ID: peer.ID, MaxConcurrency: peer.Concurrency})
 			}
 		}
 		for _, peer := range pool {
