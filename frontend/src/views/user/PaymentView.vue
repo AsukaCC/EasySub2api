@@ -31,8 +31,8 @@
         </template>
         <!-- Tab content (select phase) -->
         <template v-else>
-          <div v-if="tabs.length === 0" class="card py-16 text-center">
-            <p class="text-gray-500 dark:text-gray-400">{{ t('payment.billingUnavailable') }}</p>
+          <div v-if="tabs.length === 0" class="card payment-empty">
+            <p class="payment-empty__text">{{ t('payment.billingUnavailable') }}</p>
           </div>
           <!-- Top-up Tab -->
           <template v-else-if="activeTab === 'recharge'">
@@ -1799,6 +1799,16 @@ defineExpose({
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 1rem;
+}
+
+.payment-empty {
+  padding: 4rem 1.5rem;
+  text-align: center;
+}
+
+.payment-empty__text {
+  margin: 0;
+  color: var(--color-text-tertiary);
 }
 
 @media (max-width: 639px) {

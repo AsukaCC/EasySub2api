@@ -905,8 +905,8 @@
               />
               {{ t(imagePricingI18nKey(createForm.platform, "allowImageGeneration")) }}
             </label>
-            <label v-if="createForm.allow_image_generation && ['openai', 'composite'].includes(createForm.platform)" class="flex items-center gap-2 text-sm">
-              <input v-model="createForm.image_count_billing" type="checkbox" class="rounded border-gray-300 text-blue-600" />
+            <label v-if="createForm.allow_image_generation && ['openai', 'composite'].includes(createForm.platform)" class="views-admin-groups-view__label-3">
+              <input v-model="createForm.image_count_billing" type="checkbox" class="views-admin-groups-view__field-5" />
               {{ t("admin.groups.imagePricing.perImageBilling") }}
             </label>
           </div>
@@ -2351,8 +2351,8 @@
               />
               {{ t(imagePricingI18nKey(editForm.platform, "allowImageGeneration")) }}
             </label>
-            <label v-if="editForm.allow_image_generation && ['openai', 'composite'].includes(editForm.platform)" class="flex items-center gap-2 text-sm">
-              <input v-model="editForm.image_count_billing" type="checkbox" class="rounded border-gray-300 text-blue-600" />
+            <label v-if="editForm.allow_image_generation && ['openai', 'composite'].includes(editForm.platform)" class="views-admin-groups-view__label-3">
+              <input v-model="editForm.image_count_billing" type="checkbox" class="views-admin-groups-view__field-5" />
               {{ t("admin.groups.imagePricing.perImageBilling") }}
             </label>
           </div>

@@ -34,6 +34,7 @@ type RelayResult struct {
 	RequestModel            string
 	ResponseModel           string
 	ResponseModelConflict   bool
+	ResponseServiceTier     string
 	Usage                   Usage
 	RequestID               string
 	TerminalEventType       string
@@ -48,6 +49,7 @@ type RelayTurnResult struct {
 	RequestModel          string
 	ResponseModel         string
 	ResponseModelConflict bool
+	ResponseServiceTier   string
 	Usage                 Usage
 	RequestID             string
 	TerminalEventType     string
@@ -102,6 +104,7 @@ type relayState struct {
 	lastResponseID      string
 	lastResponseModel   string
 	responseConflict    bool
+	responseServiceTier string
 	terminalEventType   string
 	firstTokenMs        *int
 	firstTokenPredicate func(payload []byte, eventType string) bool
@@ -117,15 +120,16 @@ type relayExitSignal struct {
 }
 
 type observedUpstreamEvent struct {
-	terminal         bool
-	eventType        string
-	responseID       string
-	usage            Usage
-	startedAt        time.Time
-	responseModel    string
-	responseConflict bool
-	duration         time.Duration
-	firstToken       *int
+	terminal            bool
+	eventType           string
+	responseID          string
+	usage               Usage
+	startedAt           time.Time
+	responseModel       string
+	responseConflict    bool
+	responseServiceTier string
+	duration            time.Duration
+	firstToken          *int
 }
 
 type relayTurnTiming struct {
@@ -749,6 +753,11 @@ func observeUpstreamMessage(
 		return observed
 	}
 	observed.terminal = true
+	observed.responseServiceTier = gjson.GetBytes(message, "response.service_tier").String()
+	if observed.responseServiceTier == "" {
+		observed.responseServiceTier = gjson.GetBytes(message, "service_tier").String()
+	}
+	state.responseServiceTier = observed.responseServiceTier
 	state.terminalEventType = eventType
 	if responseID != "" {
 		state.lastResponseID = responseID
@@ -789,6 +798,7 @@ func emitTurnComplete(
 		RequestModel:          requestModel,
 		ResponseModel:         observed.responseModel,
 		ResponseModelConflict: observed.responseConflict,
+		ResponseServiceTier:   observed.responseServiceTier,
 		Usage:                 observed.usage,
 		RequestID:             responseID,
 		TerminalEventType:     observed.eventType,
@@ -1048,6 +1058,7 @@ func enrichResult(result *RelayResult, state *relayState, duration time.Duration
 	result.RequestModel = state.currentRequestModel()
 	result.ResponseModel = state.lastResponseModel
 	result.ResponseModelConflict = state.responseConflict
+	result.ResponseServiceTier = state.responseServiceTier
 	result.Usage = state.usage
 	result.RequestID = state.lastResponseID
 	result.TerminalEventType = state.terminalEventType

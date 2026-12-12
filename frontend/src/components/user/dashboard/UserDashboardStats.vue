@@ -161,6 +161,27 @@ const formatTokens = (value: number) => {
   color: var(--color-text-brand);
 }
 
+.stat-card__icon--balance {
+  background: var(--glass-tint-success);
+  color: var(--color-text-success);
+}
+
+.stat-card__icon--keys {
+  background: var(--glass-tint-brand);
+  color: var(--color-text-brand);
+}
+
+.stat-card__icon--bolt {
+  background: var(--glass-tint-warning);
+  color: var(--color-text-warning);
+}
+
+.stat-card__icon--cube,
+.stat-card__icon--data {
+  background: var(--glass-tint-info);
+  color: var(--color-text-info);
+}
+
 .stat-card__icon svg {
   width: 1.25rem;
   height: 1.25rem;

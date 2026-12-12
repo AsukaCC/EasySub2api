@@ -1519,9 +1519,8 @@ onUnmounted(() => {
   -webkit-backdrop-filter: blur(8px);
   color: #fff;
   padding: .15rem .45rem;
-  font-size: .68rem;
+  font-size: var(--font-size-2xs);
   line-height: 1.2;
-  letter-spacing: .02em;
   box-shadow: 0 2px 6px rgba(0, 0, 0, .25);
   pointer-events: none;
   max-width: calc(100% - .9rem);
@@ -1555,7 +1554,7 @@ onUnmounted(() => {
   margin: 0;
   overflow: hidden;
   color: var(--color-text-primary);
-  font-size: .88rem;
+  font-size: var(--font-size-sm);
   font-weight: 600;
   line-height: 1.36;
   -webkit-box-orient: vertical;
@@ -1570,7 +1569,7 @@ onUnmounted(() => {
 .collection-card .history-card__body p {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: .78rem;
+  font-size: var(--font-size-xs);
 }
 
 .collection-card .history-card__thumb {
@@ -1587,7 +1586,7 @@ onUnmounted(() => {
 .history-card__tags {
   flex-wrap: wrap;
   color: var(--color-text-secondary);
-  font-size: .72rem;
+  font-size: var(--font-size-2xs);
 }
 
 .history-card__tags span {
@@ -1602,7 +1601,7 @@ onUnmounted(() => {
   padding: .12rem .42rem;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: .7rem;
+  font-size: var(--font-size-2xs);
   line-height: 1.25;
 }
 
@@ -1712,7 +1711,7 @@ onUnmounted(() => {
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--theme-accent) 12%, var(--color-surface));
   color: var(--color-text-primary);
-  font-size: .75rem;
+  font-size: var(--font-size-xs);
   cursor: pointer;
   transition: all .15s ease;
 }
@@ -1734,7 +1733,7 @@ onUnmounted(() => {
   align-items: center;
   gap: .3rem;
   color: var(--color-text-danger);
-  font-size: .75rem;
+  font-size: var(--font-size-xs);
 }
 
 .composer__prompt {
@@ -1754,7 +1753,7 @@ onUnmounted(() => {
   padding: .3rem 2rem .3rem .15rem;
   resize: none;
   font: inherit;
-  font-size: .88rem;
+  font-size: var(--font-size-sm);
   line-height: 1.5;
   outline: none;
 }
@@ -1841,7 +1840,7 @@ onUnmounted(() => {
   background: color-mix(in srgb, var(--color-surface) 92%, transparent);
   color: var(--color-text-secondary);
   font: inherit;
-  font-size: .78rem;
+  font-size: var(--font-size-xs);
   cursor: pointer;
   white-space: nowrap;
   user-select: none;
@@ -1862,7 +1861,7 @@ onUnmounted(() => {
 
 .toolbar-pill__prefix {
   color: var(--color-text-secondary);
-  font-size: .74rem;
+  font-size: var(--font-size-xs);
   opacity: .9;
 }
 
@@ -1958,7 +1957,7 @@ onUnmounted(() => {
 
 .toolbar-pill__suffix {
   color: var(--color-text-secondary);
-  font-size: .74rem;
+  font-size: var(--font-size-xs);
   margin-left: -.2rem;
 }
 
@@ -2066,7 +2065,7 @@ select option {
   display: grid;
   gap: .28rem;
   color: var(--color-text-secondary);
-  font-size: .72rem;
+  font-size: var(--font-size-2xs);
 }
 
 .param-field select,
@@ -2079,7 +2078,7 @@ select option {
 }
 
 .settings-form :deep(.select-trigger) {
-  font-size: .82rem;
+  font-size: var(--font-size-sm);
 }
 
 .param-field select,
@@ -2092,7 +2091,7 @@ select option {
   color: var(--color-text-primary);
   padding: .45rem .8rem;
   font: inherit;
-  font-size: .82rem;
+  font-size: var(--font-size-sm);
   transition: border-color .15s ease, background-color .15s ease;
 }
 
@@ -2157,7 +2156,7 @@ select option {
   padding: .3rem .7rem;
   cursor: pointer;
   font: inherit;
-  font-size: .8rem;
+  font-size: var(--font-size-xs);
 }
 
 .reference-chip {
@@ -2167,7 +2166,7 @@ select option {
 
 .error-message {
   color: var(--color-text-danger);
-  font-size: .75rem;
+  font-size: var(--font-size-xs);
 }
 
 .lightbox {
@@ -2242,7 +2241,7 @@ select option {
 .settings-note {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: .85rem;
+  font-size: var(--font-size-sm);
 }
 
 .platform-picks {

@@ -100,6 +100,10 @@ func (s *OpenAIGatewayService) forwardAnthropicViaRawChatCompletions(
 			chatBody = policyBody
 		}
 	}
+	chatBody, _, err = normalizeAstraSampling(chatBody, upstreamModel)
+	if err != nil {
+		return nil, err
+	}
 	if err := validateGPT61CompatRequest(chatBody, upstreamModel); err != nil {
 		writeAnthropicError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return nil, err
@@ -180,6 +184,7 @@ func (s *OpenAIGatewayService) bufferChatCompletionsAsAnthropic(
 		return nil, err
 	}
 	observer.Observe(ccResp.Model, true)
+	observer.tier = ccResp.ServiceTier
 	anthropicResp := apicompat.ChatCompletionsResponseToAnthropic(ccResp, originalModel)
 
 	if s.responseHeaderFilter != nil {
@@ -195,6 +200,7 @@ func (s *OpenAIGatewayService) bufferChatCompletionsAsAnthropic(
 		UpstreamModel:                 upstreamModel,
 		UpstreamResponseModel:         observedUpstreamResponseModel(c),
 		UpstreamResponseModelConflict: observedUpstreamResponseModelConflict(c),
+		UpstreamResponseServiceTier:   upstreamResponseModelObserverFromContext(c).ServiceTier(),
 		ReasoningEffort:               reasoningEffort,
 		ServiceTier:                   serviceTier,
 		Stream:                        false,
@@ -226,6 +232,9 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsAnthropic(
 	// 仅跳过写出，保证 finalize 阶段的 usage 汇总不受断开影响。
 	emitChunk := func(chunk *apicompat.ChatCompletionsChunk) {
 		observer.Observe(chunk.Model, false)
+		if chunk.ServiceTier != "" {
+			observer.tier = chunk.ServiceTier
+		}
 		// CC chunk → Anthropic events (direct, single state machine)
 		anthropicEvents := apicompat.ChatCompletionsChunkToAnthropicEvents(chunk, anthropicState)
 		if clientDisconnected {
@@ -262,6 +271,7 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsAnthropic(
 			UpstreamModel:                 upstreamModel,
 			UpstreamResponseModel:         observedUpstreamResponseModel(c),
 			UpstreamResponseModelConflict: observedUpstreamResponseModelConflict(c),
+			UpstreamResponseServiceTier:   upstreamResponseModelObserverFromContext(c).ServiceTier(),
 			ReasoningEffort:               reasoningEffort,
 			ServiceTier:                   serviceTier,
 			Stream:                        true,
@@ -299,6 +309,7 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsAnthropic(
 		UpstreamModel:                 upstreamModel,
 		UpstreamResponseModel:         observedUpstreamResponseModel(c),
 		UpstreamResponseModelConflict: observedUpstreamResponseModelConflict(c),
+		UpstreamResponseServiceTier:   upstreamResponseModelObserverFromContext(c).ServiceTier(),
 		ReasoningEffort:               reasoningEffort,
 		ServiceTier:                   serviceTier,
 		Stream:                        true,

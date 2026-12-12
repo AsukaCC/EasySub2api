@@ -22,6 +22,10 @@ export interface ModelFingerprintSnapshot {
     models: { model: string; family: string; probability: number }[]
     families: { family: string; display_name: string; probability: number }[]
     revision: string
+    unknown_probability?: number
+    decision?: 'accept' | 'reject'
+    accepted_model?: string
+    reject_reason?: string
   }
 }
 

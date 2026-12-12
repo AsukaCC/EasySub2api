@@ -23,10 +23,10 @@ async function save() { if (!settings.value) return; busy.value = true; error.va
 onMounted(load)
 </script>
 <style scoped>
-.opencode-settings { padding: 16px 0; border-top: 1px solid var(--border-color); }
-.opencode-settings h3 { font-size: 14px; margin-bottom: 12px; }
+.opencode-settings { padding: 16px 0; border-top: 1px solid var(--color-border); }
+.opencode-settings h3 { font-size: var(--font-size-sm); margin-bottom: 12px; }
 .opencode-settings__form { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
-.opencode-settings label { display: grid; gap: 6px; font-size: 12px; }
+.opencode-settings label { display: grid; gap: 6px; font-size: var(--font-size-xs); }
 .opencode-settings label:first-child { display: flex; align-items: center; align-self: center; }
 .opencode-settings input[type=number] { width: 150px; max-width: 100%; }
 </style>

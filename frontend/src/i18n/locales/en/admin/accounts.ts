@@ -35,7 +35,14 @@ export default {
         history: 'Test History (Last 7 days)', usageRecords: 'View usage records', historyFailed: 'Could not load test history',
         time: 'Time', protocolEffort: 'Format / Effort', source: 'Source', manual: 'Manual', scheduled: 'Scheduled',
         progress: 'Sampling {count}/{total}', allCandidates: 'All candidates',
-        scope: 'Shares are relative attribution within the GPT / Claude candidate bank, not proof of identity. Unlisted models are assigned to the closest candidate.',
+        scope: 'Attribution uses numerical response patterns from the GPT and Claude candidate bank. The test can leave the model unidentified when evidence is weak.',
+        attributedModel: 'Attributed model: {model}', notAttributed: 'Model unidentified', unknown: 'Unknown source',
+        rejectReasons: {
+          outside_library_or_incompatible: 'The responses may come from an unlisted model or differ too much from the reference samples.',
+          insufficient_margin_over_rival: 'The top two candidates are too close to distinguish.',
+          below_absolute_probability_floor: 'The top candidate did not reach the minimum probability.',
+          default: 'The evidence did not meet the attribution threshold.'
+        },
         noModels: 'No text models available', loadFailed: 'Could not load models. Please retry.',
         pollFailed: 'Status connection interrupted. Reconnecting.', startFailed: 'Could not queue the test. A queued or running test may already exist.',
         skips: {
@@ -635,6 +642,14 @@ export default {
         flattenNamespacesDesc:
           'Disabled by default: Codex namespace tool declarations are forwarded as-is on /responses, which is what the ChatGPT Codex backend expects. Enable only when this OAuth account is routed to a relay that rejects namespace tools — flattening renames them to namespace__tool, which breaks models that address collaboration tools as functions.<namespace>.<tool>. Compaction requests always flatten regardless of this switch.',
         longContextBilling: 'API long-context pricing',
+        ignoreDefaultTier: 'Ignore default tier downgrades from relays',
+        ignoreDefaultTierDesc: 'Custom endpoints only. Bill the requested tier for default responses and honor explicit flex downgrades.',
+        autoResetCredit: 'Automatically use quota reset credits',
+        autoResetCreditDesc: 'When either selected window reaches its threshold, use the credit that expires first.',
+        resetCredit5h: '5-hour usage',
+        resetCredit7d: '7-day usage',
+        bulkResetCredit: 'Update automatic reset settings',
+        bulkDefaultTier: 'Update relay tier billing',
         longContextBillingDesc:
           'Disabled by default. Enable only when this account\'s upstream charges OpenAI API long-context rates above the model threshold.',
         responsesWebsocketsV2: 'Responses WebSocket v2',

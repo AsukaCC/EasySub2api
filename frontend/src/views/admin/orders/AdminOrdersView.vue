@@ -340,9 +340,9 @@ onMounted(() => loadOrders())
   gap: 0.25rem;
   margin-bottom: 1rem;
   padding: 0.25rem;
-  border: 1px solid var(--color-border);
-  border-radius: 0.5rem;
-  background: var(--color-surface);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg-subtle);
 }
 
 .admin-orders-workspace-tabs button {
@@ -352,14 +352,23 @@ onMounted(() => loadOrders())
   gap: 0.375rem;
   min-height: 2.25rem;
   padding: 0.375rem 0.75rem;
-  border-radius: 0.375rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease;
+}
+
+.admin-orders-workspace-tabs button:hover:not(.active) {
+  color: var(--color-text-primary);
 }
 
 .admin-orders-workspace-tabs button.active {
-  background: var(--color-primary, #2563eb);
-  color: #fff;
+  border-color: var(--color-primary-border);
+  background: var(--glass-tint-brand);
+  color: var(--color-text-brand);
 }
 </style>

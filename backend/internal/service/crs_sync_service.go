@@ -771,6 +771,12 @@ func (s *CRSSyncService) SyncFromCRS(ctx context.Context, input SyncFromCRSInput
 		if existing != nil {
 			credentials = mergeMap(existing.Credentials, credentials)
 		}
+		stripOpenAIAutoResetCreditManagedExtra(extra, true)
+		target := &Account{Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Credentials: credentials}
+		delete(extra, OpenAIIgnoreDefaultServiceTierDowngradeExtraKey)
+		if existing != nil && existing.GetOpenAIBaseURL() == target.GetOpenAIBaseURL() && existing.IsOpenAIIgnoreDefaultServiceTierDowngradeEnabled() {
+			extra[OpenAIIgnoreDefaultServiceTierDowngradeExtraKey] = true
+		}
 		reconcileCRSUpstreamBillingProbeExtra(existing, PlatformOpenAI, AccountTypeAPIKey, credentials, extra)
 
 		if existing == nil {

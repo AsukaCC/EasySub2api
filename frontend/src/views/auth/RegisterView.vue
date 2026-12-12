@@ -116,7 +116,7 @@
               :placeholder="t('auth.invitationCodePlaceholder')"
             />
           </div>
-          <p v-if="errors.affCode" class="input-error-message" role="alert">
+          <p v-if="errors.affCode" class="input-error-text" role="alert">
             {{ errors.affCode }}
           </p>
         </div>

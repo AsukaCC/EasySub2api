@@ -14,25 +14,28 @@ including across server replicas. Closing the dialog does not stop the job.
 
 ## Attribution
 
-The Go scorer and bundled candidate bank are adapted from
+The bundled scorer and candidate bank come from
 [xqy2006/ModelTrace](https://github.com/xqy2006/ModelTrace), pinned at
-`6cd4a8ff0f3f4e49d6d6969dd2fbadfa1569fde2` (MIT). The original license is in
+`09a0ae5009d943aa6cb5dd3c914b83b7e70826ac` (MIT). The original license is in
 `backend/internal/pkg/modeltrace/LICENSE`.
 
-Scoring retains upstream's nuisance-projected Hellinger features (75%), ordered
-block features (25%), score averaging, and softmax. A golden test compares all
-candidate probabilities against upstream's JavaScript implementation using
-public GPT, Claude, and mixed reference samples.
+The server runs the upstream v6 JavaScript scorer in an embedded Go runtime and
+uses the default operating point. Attribution requires the highest candidate
+probability to reach 46% and to be at least 1.65 times the runner-up and 1.40
+times the unknown probability. The result includes the candidate and family
+probabilities, the unknown probability, and the decision. A golden test compares
+these fields with upstream scores for GPT, Claude, mixed and synthetic samples.
 
-The bank contains 18 GPT/Claude candidates, including Claude Haiku 5.5. Other model families can be sampled,
-but cannot be identified reliably by this bank. Percentages are closed-set
-relative attribution, not proof of identity. Legacy single-conversation results
-retain their original sampling mode. Do not automatically change account
-model mappings, billing multipliers, or scheduling based on these shares.
+The bank contains 22 GPT and Claude candidates, including GPT-6.2 Astra and Sol.
+The list displays an explicit unidentified result when the evidence falls below
+the attribution threshold. Details retain the candidate distribution and show
+the reason. Legacy records keep their original scores. Do not automatically
+change account model mappings, billing multipliers, or scheduling based on these
+shares.
 
 ## Resource Limits
 
-- Three valid samples with at most six attempts, using 292-332 integers per
+- Three valid samples with at most six attempts, using 308-342 integers per
   challenge. Each sample must meet upstream's
   `max(80, ceil(expected_count * 0.55))` threshold; all three must pass.
 - API tests use OpenAI Chat Completions or Anthropic Messages JSON responses.
@@ -44,7 +47,8 @@ model mappings, billing multipliers, or scheduling based on these shares.
   lease expires. A timed-out attempt cancels the request and ends the entire job
   with a timeout error, without retrying. Provider-side billing remains controlled
   by the upstream.
-- No tools are offered. ModelTrace scoring runs locally without another model call.
+- No tools are offered. ModelTrace scoring runs locally with a 15-second limit,
+  without another model call or a Node.js dependency at runtime.
 - Uses the existing account-test credentials, proxy and transport. This consumes
   upstream account quota like a connectivity test and is not a user API-key usage
   request. No business prompts or user conversations are sampled.

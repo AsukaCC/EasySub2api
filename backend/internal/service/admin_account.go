@@ -464,6 +464,11 @@ func buildAccountForCreate(input *CreateAccountInput, accountExtra map[string]an
 		Status:      StatusActive,
 		Schedulable: true,
 	}
+	options, err := prepareOpenAIAccountOptions(account, "", account.Extra)
+	if err != nil {
+		return nil, err
+	}
+	account.Extra = options
 	if input.ProbeEnabled != nil && *input.ProbeEnabled {
 		if !isUpstreamBillingProbeAccount(account) {
 			return nil, ErrUpstreamBillingProbeAccountInvalid
@@ -629,6 +634,7 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id string, input *
 		}
 	}
 	wasLoginRecord := account.IsLoginRecord()
+	previousURL := account.GetOpenAIBaseURL()
 	previousProbeIdentity := upstreamBillingProbeIdentity(account)
 	previousOllamaUsageIdentity := ollamaCloudUsageIdentity(account)
 	// 安全/身份不变量(影子账号):通用更新路径被 edit/re-auth/refresh/batch 共用,
@@ -697,6 +703,22 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id string, input *
 	requestedProbeEnabledUpdate := input.ProbeEnabled
 	requestedRateSyncEnabledUpdate := input.RateSyncEnabled
 	if input.Extra != nil {
+		for _, key := range openAIResetConfigKeys {
+			if _, provided := normalizedExtra[key]; !provided {
+				if value, exists := account.Extra[key]; exists {
+					normalizedExtra[key] = value
+				}
+			}
+		}
+		if _, explicit := input.Extra[OpenAIIgnoreDefaultServiceTierDowngradeExtraKey]; explicit {
+			previousURL = ""
+		} else if account.IsOpenAIIgnoreDefaultServiceTierDowngradeEnabled() {
+			normalizedExtra[OpenAIIgnoreDefaultServiceTierDowngradeExtraKey] = true
+		}
+		normalizedExtra, err = prepareOpenAIAccountOptions(account, previousURL, normalizedExtra)
+		if err != nil {
+			return nil, err
+		}
 		requestedProbeEnabled, hasRequestedProbeEnabled := normalizedExtra[UpstreamBillingProbeEnabledExtraKey]
 		if hasRequestedProbeEnabled {
 			enabled, ok := requestedProbeEnabled.(bool)
@@ -719,6 +741,7 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id string, input *
 		delete(normalizedExtra, UpstreamModelCatalogExtraKey)
 		// 保留配额用量和专用服务受管字段，防止普通账号编辑意外覆盖。
 		for _, key := range []string{
+			OpenAIAutoResetCreditStateExtraKey,
 			"quota_used",
 			"quota_daily_used",
 			"quota_daily_start",
@@ -750,6 +773,9 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id string, input *
 		NormalizeFixedQuotaWindows(account.Extra)
 	}
 	if input.Extra == nil {
+		if previousURL != account.GetOpenAIBaseURL() || !account.IsOpenAIApiKey() {
+			delete(account.Extra, OpenAIIgnoreDefaultServiceTierDowngradeExtraKey)
+		}
 		account.Extra = prepareCodexFingerprintExtraForUpdate(account, account.Extra)
 	}
 	if requestedRateSyncEnabledUpdate != nil && *requestedRateSyncEnabledUpdate {
@@ -942,12 +968,16 @@ func (s *adminServiceImpl) UpdateAccountExtra(ctx context.Context, id string, up
 	delete(updates, OllamaCloudUsageSessionExtraKey)
 	delete(updates, OllamaCloudUsageAutoRefreshExtraKey)
 	delete(updates, OllamaCloudUsageSnapshotExtraKey)
-	if _, exists := updates[openAILongContextBillingEnabledKey]; exists {
+	delete(updates, OpenAIAutoResetCreditStateExtraKey)
+	if _, exists := updates[openAILongContextBillingEnabledKey]; exists || hasOpenAIAccountOptions(updates) {
 		account, err := s.accountRepo.GetByID(ctx, id)
 		if err != nil {
 			return err
 		}
 		if err := ValidateOpenAILongContextBillingExtra(account.Platform, updates); err != nil {
+			return err
+		}
+		if err := validateOpenAIAccountOptions(account, account.GetOpenAIBaseURL(), updates); err != nil {
 			return err
 		}
 	}
@@ -999,7 +1029,9 @@ func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUp
 
 	// 预取所有目标账号，供凭据和代理守卫共用，避免多次 DB 查询。
 	var cachedTargets []*Account
-	if len(input.Credentials) > 0 || input.ProxyID != nil || openAISettings.any() || input.ProbeEnabled != nil || input.RateMultiplier != nil || modelRoutingChanged {
+	delete(input.Extra, OpenAIAutoResetCreditStateExtraKey)
+	hasOptions := hasOpenAIAccountOptions(input.Extra)
+	if len(input.Credentials) > 0 || input.ProxyID != nil || openAISettings.any() || input.ProbeEnabled != nil || input.RateMultiplier != nil || modelRoutingChanged || hasOptions {
 		loaded, err := s.accountRepo.GetByIDs(ctx, input.AccountIDs)
 		if err != nil {
 			return nil, err
@@ -1010,6 +1042,31 @@ func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUp
 	for _, account := range cachedTargets {
 		if account != nil {
 			targetsByID[account.ID] = account
+		}
+	}
+	baseURL, changingURL := input.Credentials["base_url"].(string)
+	if hasOptions || changingURL {
+		_, explicitTier := input.Extra[OpenAIIgnoreDefaultServiceTierDowngradeExtraKey]
+		for _, id := range input.AccountIDs {
+			account := targetsByID[id]
+			if account == nil {
+				return nil, ErrAccountNotFound
+			}
+			url := account.GetOpenAIBaseURL()
+			if changingURL {
+				url = strings.TrimSpace(baseURL)
+			}
+			if hasOptions {
+				if err := validateOpenAIAccountOptions(account, url, input.Extra); err != nil {
+					return nil, err
+				}
+			}
+			if !explicitTier && account.IsOpenAIIgnoreDefaultServiceTierDowngradeEnabled() && url != account.GetOpenAIBaseURL() {
+				if input.Extra == nil {
+					input.Extra = make(map[string]any)
+				}
+				input.Extra[OpenAIIgnoreDefaultServiceTierDowngradeExtraKey] = false
+			}
 		}
 	}
 	if openAISettings.any() {

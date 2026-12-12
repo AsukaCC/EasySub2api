@@ -37,6 +37,23 @@ func GPT62Or63BaseModel(model string) string {
 
 func IsGPT62Or63ModelSpelling(model string) bool { return GPT62Or63BaseModel(model) != "" }
 
+func IsGPT63Astra(model string) bool { return GPT62Or63BaseModel(model) == "gpt-6.3-astra" }
+
+// Keep dated snapshots on the wire, but resolve billing against the family ID.
+func GPT62Or63ForwardModel(model string) string {
+	base := GPT62Or63BaseModel(model)
+	if base == "gpt-6.3-astra" {
+		model = strings.TrimSpace(model)
+		if len(model) > 11 && model[len(model)-11] == '-' {
+			date := model[len(model)-10:]
+			if _, err := time.Parse("2006-01-02", date); err == nil {
+				return base + "-" + date
+			}
+		}
+	}
+	return base
+}
+
 func IsGPT62ModelSpelling(model string) bool {
 	return strings.HasPrefix(GPT62Or63BaseModel(model), "gpt-6.2-")
 }

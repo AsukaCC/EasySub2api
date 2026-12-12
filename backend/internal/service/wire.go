@@ -223,11 +223,14 @@ func ProvideOpenAIQuotaService(
 	privacyClientFactory PrivacyClientFactory,
 	openAIGatewayService *OpenAIGatewayService,
 	referralClient OpenAIReferralClient,
+	locks LeaderLockCache,
 ) *OpenAIQuotaService {
 	service := NewOpenAIQuotaService(accountRepo, proxyRepo, tokenProvider, privacyClientFactory)
 	service.agentIdentityWS = openAIGatewayService
 	service.referralClient = referralClient
+	service.resetLocks = locks
 	if openAIGatewayService != nil {
+		openAIGatewayService.autoResetQuota = service
 		openAIGatewayService.codexCredits = newCodexCreditResolver(func(ctx context.Context, id string) (*OpenAIQuotaUsage, error) {
 			return service.queryUsage(ctx, id, false)
 		}, accountRepo)

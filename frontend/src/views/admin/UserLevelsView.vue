@@ -363,7 +363,7 @@ onMounted(load)
 .user-level-rules-view { width: min(1180px, 100%); margin: 0 auto; }
 .user-level-rules-view__header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
 .user-level-rules-view__header > div:first-child { display: flex; align-items: center; gap: .65rem; }
-.user-level-rules-view__header h1 { margin: 0; font-size: 1.35rem; }
+.user-level-rules-view__header h1 { margin: 0; font-size: var(--font-size-xl); }
 .user-level-rules-view__count { min-width: 1.6rem; padding: .15rem .45rem; border-radius: 999px; background: var(--color-surface-muted); color: var(--color-text-secondary); text-align: center; font-size: var(--font-size-sm); }
 .user-level-rules-view__actions, .user-level-rules-view__row-actions { display: flex; align-items: center; gap: .4rem; }
 .user-level-rules-view__table-wrap { overflow-x: auto; border: 1px solid var(--glass-border); background: var(--glass-bg); border-radius: 8px; }
@@ -372,15 +372,15 @@ onMounted(load)
 .user-level-rules-view__table th { color: var(--color-text-secondary); font-size: var(--font-size-sm); font-weight: 600; }
 .user-level-rules-view__table tbody tr:last-child td { border-bottom: 0; }
 .user-level-rules-view__table td:first-child { min-width: 220px; }
-.user-level-rules-view__table td:first-child small { display: block; max-width: 220px; overflow: hidden; color: var(--color-text-tertiary); font-size: .7rem; text-overflow: ellipsis; }
-.user-level-rules-view__window { color: var(--color-primary); font-variant-numeric: tabular-nums; }
+.user-level-rules-view__table td:first-child small { display: block; max-width: 220px; overflow: hidden; color: var(--color-text-tertiary); font-size: var(--font-size-2xs); text-overflow: ellipsis; }
+.user-level-rules-view__window { color: var(--color-text-brand); font-variant-numeric: tabular-nums; }
 .user-level-rules-view__status { display: inline-flex; align-items: center; padding: .2rem .5rem; border-radius: 999px; font-size: var(--font-size-sm); }
-.user-level-rules-view__status.is-enabled { background: color-mix(in srgb, var(--color-success) 14%, transparent); color: var(--color-success); }
+.user-level-rules-view__status.is-enabled { background: color-mix(in srgb, var(--color-success) 14%, transparent); color: var(--color-text-success); }
 .user-level-rules-view__status.is-disabled { background: var(--color-surface-muted); color: var(--color-text-secondary); }
 .user-level-rules-view__actions-head { text-align: right !important; }
 .user-level-rules-view__row-actions { justify-content: flex-end; }
-.user-level-rules-view__delete { color: var(--color-danger); }
-.user-level-rules-view__error, .user-level-rule-editor__error { color: var(--color-danger); font-size: var(--font-size-sm); }
+.user-level-rules-view__delete { color: var(--color-text-danger); }
+.user-level-rules-view__error, .user-level-rule-editor__error { color: var(--color-text-danger); font-size: var(--font-size-sm); }
 .user-level-rules-view__state { padding: 3rem 1rem; border: 1px dashed var(--glass-border); color: var(--color-text-secondary); text-align: center; }
 .user-level-rule-editor { display: grid; gap: 1.25rem; }
 .user-level-rule-editor__meta { display: grid; grid-template-columns: minmax(0, 1.5fr) 180px 180px; gap: 1rem; }

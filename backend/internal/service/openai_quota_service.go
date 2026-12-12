@@ -96,6 +96,7 @@ type openAICreditsSnapshot struct {
 // Fields not relevant to the quota card are intentionally omitted to keep the
 // surface narrow; full upstream payload preservation is unnecessary.
 type OpenAIQuotaUsage struct {
+	resetCreditID         string
 	Credits               *OpenAICredits               `json:"credits,omitempty"`
 	UserID                string                       `json:"user_id,omitempty"`
 	AccountID             string                       `json:"account_id,omitempty"`
@@ -132,6 +133,7 @@ type OpenAIQuotaResetResult struct {
 // for OpenAI OAuth accounts. It reuses the privacy client factory so all calls
 // flow through the impersonated HTTP client (Cloudflare-friendly TLS fingerprint).
 type OpenAIQuotaService struct {
+	resetLocks           LeaderLockCache
 	accountRepo          AccountRepository
 	proxyRepo            ProxyRepository
 	tokenProvider        *OpenAITokenProvider
@@ -216,6 +218,7 @@ func (s *OpenAIQuotaService) queryUsage(ctx context.Context, accountID string, i
 	}
 	details := s.queryResetCreditDetails(callCtx, client, accessToken, chatGPTAccountID, fedRAMP, accountID)
 	if details != nil {
+		payload.resetCreditID = earliestOpenAIResetCreditID(details)
 		hasDetailCount := details.AvailableCount != nil
 		if payload.RateLimitResetCredits == nil {
 			payload.RateLimitResetCredits = &OpenAIRateLimitResetCredits{}
@@ -309,6 +312,17 @@ func (s *OpenAIQuotaService) queryResetCreditDetails(ctx context.Context, client
 // The redeem_request_id is auto-generated (uuid-like) — upstream uses it for
 // idempotency. Returns the consumed credit metadata so the UI can refresh.
 func (s *OpenAIQuotaService) ResetCredit(ctx context.Context, accountID string) (*OpenAIQuotaResetResult, error) {
+	if s.resetLocks != nil {
+		release, err := s.acquireResetLock(ctx, accountID)
+		if err != nil {
+			return nil, err
+		}
+		defer release()
+	}
+	return s.redeemResetCredit(ctx, accountID, "")
+}
+
+func (s *OpenAIQuotaService) redeemResetCredit(ctx context.Context, accountID, expectedCreditID string) (*OpenAIQuotaResetResult, error) {
 	// Shadow guard: resetting credits via a shadow account would silently
 	// operate on the parent's quota; that is surprising and unwanted. Callers
 	// must reset the parent account directly.
@@ -348,7 +362,11 @@ func (s *OpenAIQuotaService) ResetCredit(ctx context.Context, accountID string) 
 
 	body := map[string]string{"redeem_request_id": redeemRequestID}
 	details := s.queryResetCreditDetails(callCtx, client, accessToken, chatGPTAccountID, fedRAMP, accountID)
-	if creditID := earliestOpenAIResetCreditID(details); creditID != "" {
+	creditID := earliestOpenAIResetCreditID(details)
+	if expectedCreditID != "" && creditID != expectedCreditID {
+		return nil, infraerrors.New(http.StatusConflict, "OPENAI_RESET_CREDIT_CHANGED", "available reset credit changed")
+	}
+	if creditID != "" {
 		body["credit_id"] = creditID
 	}
 	var payload OpenAIQuotaResetResult

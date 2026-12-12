@@ -1845,7 +1845,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 0.5rem;
   color: var(--color-text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--font-size-sm);
 }
 
 .keys-toolbar__columns {

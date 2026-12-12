@@ -365,7 +365,7 @@ const handleSubmit = async () => {
 }
 
 .bulk-edit-user-modal__rule-window {
-  color: var(--color-primary);
+  color: var(--color-text-brand);
   font-variant-numeric: tabular-nums;
 }
 

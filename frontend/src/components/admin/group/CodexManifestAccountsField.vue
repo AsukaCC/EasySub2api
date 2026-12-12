@@ -1,37 +1,31 @@
 <template>
-  <div class="border-t border-gray-200 pt-4 mt-4 dark:border-dark-400">
-    <div class="mb-3 flex items-start justify-between gap-3">
-      <div class="min-w-0 flex-1">
-        <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+  <div class="codex-manifest">
+    <div class="codex-manifest__row codex-manifest__row--lead">
+      <div class="codex-manifest__info">
+        <label class="codex-manifest__title">
           {{ t("admin.groups.codexModelsManifest.title") }}
         </label>
-        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+        <p class="codex-manifest__hint">
           {{ t("admin.groups.codexModelsManifest.hint") }}
         </p>
       </div>
       <button
         type="button"
         data-testid="codex-manifest-toggle"
-        :class="[
-          'relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors',
-          config.enabled
-            ? 'bg-primary-500'
-            : 'bg-gray-300 dark:bg-dark-600',
-        ]"
+        class="codex-manifest__switch"
+        :class="{ 'codex-manifest__switch--on': config.enabled }"
         :aria-label="t('admin.groups.codexModelsManifest.enable')"
         @click="emitUpdate({ enabled: !config.enabled })"
       >
         <span
-          :class="[
-            'inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform',
-            config.enabled ? 'translate-x-6' : 'translate-x-1',
-          ]"
+          class="codex-manifest__thumb"
+          :class="{ 'codex-manifest__thumb--on': config.enabled }"
         />
       </button>
     </div>
 
     <div v-if="config.enabled">
-      <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
+      <p class="codex-manifest__hint codex-manifest__hint--block">
         {{ t("admin.groups.codexModelsManifest.enabledHint") }}
       </p>
 
@@ -42,18 +36,18 @@
       <!-- 已选账号标签 -->
       <div
         v-if="config.account_ids.length > 0"
-        class="mb-2 flex flex-wrap gap-1.5"
+        class="codex-manifest__tags"
         data-testid="codex-manifest-selected-tags"
       >
         <span
           v-for="id in config.account_ids"
           :key="id"
-          class="inline-flex items-center gap-1 rounded-full bg-primary-100 px-2.5 py-1 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
+          class="codex-manifest__tag"
         >
           {{ accountLabel(id) }}
           <button
             type="button"
-            class="ml-0.5 text-primary-500 hover:text-primary-700 dark:hover:text-primary-200"
+            class="codex-manifest__tag-rm"
             :aria-label="`remove account ${id}`"
             @click="removeAccount(id)"
           >
@@ -63,11 +57,11 @@
       </div>
 
       <!-- 搜索输入 + 下拉 -->
-      <div class="relative" ref="searchContainerRef">
+      <div class="codex-manifest__search" ref="searchContainerRef">
         <input
           v-model="searchKeyword"
           type="text"
-          class="input text-sm"
+          class="input"
           data-testid="codex-manifest-search"
           :placeholder="t('admin.groups.codexModelsManifest.searchPlaceholder')"
           @input="searchAccounts"
@@ -75,12 +69,12 @@
         />
         <div
           v-if="showDropdown && (searchResults.length > 0 || searchKeyword.trim() !== '')"
-          class="absolute z-50 mt-1 max-h-48 w-full overflow-auto rounded-lg border bg-white shadow-lg dark:border-dark-600 dark:bg-dark-800"
+          class="codex-manifest__dropdown"
           data-testid="codex-manifest-dropdown"
         >
           <p
             v-if="searchResults.length === 0"
-            class="px-3 py-2 text-sm text-gray-400"
+            class="codex-manifest__empty"
             data-testid="codex-manifest-search-empty"
           >
             {{ t("admin.groups.codexModelsManifest.searchEmpty") }}
@@ -89,38 +83,34 @@
             v-for="account in searchResults"
             :key="account.id"
             type="button"
-            class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-dark-700"
+            class="codex-manifest__option"
             :class="{
-              'opacity-50': config.account_ids.includes(account.id),
+              'codex-manifest__option--dim': config.account_ids.includes(account.id),
             }"
             :disabled="config.account_ids.includes(account.id)"
             @click="selectAccount(account)"
           >
             <span>{{ account.name }}</span>
-            <span class="ml-2 text-xs text-gray-400">#{{ account.id }}</span>
+            <span class="codex-manifest__option-id">#{{ account.id }}</span>
           </button>
         </div>
       </div>
 
       <!-- 回退子开关 -->
-      <div class="mt-3 flex items-start justify-between gap-3">
-        <div class="min-w-0 flex-1">
-          <label class="text-sm text-gray-700 dark:text-gray-300">
+      <div class="codex-manifest__row codex-manifest__row--sub">
+        <div class="codex-manifest__info">
+          <label class="codex-manifest__sub-label">
             {{ t("admin.groups.codexModelsManifest.fallback") }}
           </label>
-          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          <p class="codex-manifest__hint">
             {{ t("admin.groups.codexModelsManifest.fallbackHint") }}
           </p>
         </div>
         <button
           type="button"
           data-testid="codex-manifest-fallback-toggle"
-          :class="[
-            'relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors',
-            config.fallback_to_scheduler
-              ? 'bg-primary-500'
-              : 'bg-gray-300 dark:bg-dark-600',
-          ]"
+          class="codex-manifest__switch"
+          :class="{ 'codex-manifest__switch--on': config.fallback_to_scheduler }"
           :aria-label="t('admin.groups.codexModelsManifest.fallback')"
           @click="
             emitUpdate({
@@ -129,26 +119,22 @@
           "
         >
           <span
-            :class="[
-              'inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform',
-              config.fallback_to_scheduler
-                ? 'translate-x-6'
-                : 'translate-x-1',
-            ]"
+            class="codex-manifest__thumb"
+            :class="{ 'codex-manifest__thumb--on': config.fallback_to_scheduler }"
           />
         </button>
       </div>
 
       <p
         v-if="showValidationError"
-        class="mt-2 text-xs text-red-600 dark:text-red-400"
+        class="codex-manifest__error"
         role="alert"
         data-testid="codex-manifest-validation-error"
       >
         {{ t("admin.groups.codexModelsManifest.selectAtLeastOne") }}
       </p>
     </div>
-    <p v-else class="text-xs text-gray-500 dark:text-gray-400">
+    <p v-else class="codex-manifest__hint">
       {{ t("admin.groups.codexModelsManifest.disabledHint") }}
     </p>
   </div>
@@ -285,3 +271,183 @@ const resetValidation = () => {
 
 defineExpose({ validate, resetValidation });
 </script>
+
+<style scoped lang="scss">
+.codex-manifest {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.codex-manifest__row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.codex-manifest__row--lead {
+  margin-bottom: 0.75rem;
+}
+
+.codex-manifest__row--sub {
+  margin-top: 0.75rem;
+}
+
+.codex-manifest__info {
+  min-width: 0;
+  flex: 1;
+}
+
+.codex-manifest__title {
+  display: block;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+}
+
+.codex-manifest__sub-label {
+  display: block;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.codex-manifest__hint {
+  margin: 0.25rem 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.codex-manifest__hint--block {
+  margin: 0 0 0.5rem;
+}
+
+.codex-manifest__switch {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  width: 2.75rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-border-strong);
+  cursor: pointer;
+  transition: background-color 180ms ease;
+}
+
+.codex-manifest__switch--on {
+  background: var(--theme-accent);
+}
+
+.codex-manifest__thumb {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--radius-full);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  transform: translateX(0.25rem);
+  transition: transform 180ms ease;
+}
+
+.codex-manifest__thumb--on {
+  transform: translateX(1.5rem);
+}
+
+.codex-manifest__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-bottom: 0.5rem;
+}
+
+.codex-manifest__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--radius-full);
+  background: var(--glass-tint-brand);
+  border: 1px solid var(--color-primary-border);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-brand);
+}
+
+.codex-manifest__tag-rm {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.125rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.75;
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
+.codex-manifest__search {
+  position: relative;
+}
+
+.codex-manifest__dropdown {
+  position: absolute;
+  z-index: var(--z-dropdown);
+  margin-top: 0.25rem;
+  max-height: 12rem;
+  width: 100%;
+  overflow-y: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-lg);
+  -webkit-backdrop-filter: blur(var(--glass-layer-floating-blur));
+  backdrop-filter: blur(var(--glass-layer-floating-blur));
+}
+
+.codex-manifest__empty {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.codex-manifest__option {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--color-surface-hover);
+  }
+}
+
+.codex-manifest__option--dim {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.codex-manifest__option-id {
+  margin-left: 0.5rem;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.codex-manifest__error {
+  margin: 0.5rem 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-danger);
+}
+</style>

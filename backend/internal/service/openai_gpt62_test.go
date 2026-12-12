@@ -174,7 +174,9 @@ func TestGPT63ModelSelection(t *testing.T) {
 		descriptor := newConfiguredCodexModelDescriptor(alias)
 		require.Len(t, descriptor.ServiceTiers, 1)
 		require.Equal(t, "priority", descriptor.ServiceTiers[0].ID)
-		require.Equal(t, reasoningLevels("low", "medium", "high", "xhigh", "max"), descriptor.SupportedReasoningLevels)
+		require.Equal(t, "low", *descriptor.DefaultReasoningLevel)
+		require.Len(t, descriptor.SupportedReasoningLevels, 7)
+		require.Equal(t, "persistent", descriptor.SupportedReasoningLevels[6].Effort)
 		require.Contains(t, descriptor.InputModalities, "audio")
 	}
 	require.Nil(t, (&PricingService{pricingData: map[string]*LiteLLMModelPricing{}}).GetModelPricing("gpt-6.3-astra-unknown"))

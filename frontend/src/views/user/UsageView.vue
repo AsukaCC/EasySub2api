@@ -166,11 +166,11 @@
         </div>
       </div>
 
-      <div v-if="errorViewEnabled" class="views-user-usage-view__panel-18">
-        <button class="views-user-usage-view__action-3" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
+      <div v-if="errorViewEnabled" class="views-user-usage-view__panel-18 tabs">
+        <button type="button" class="tab" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
           {{ t('usage.tabs.usage') }}
         </button>
-        <button class="views-user-usage-view__action-3" :class="{ 'tab-active': activeTab === 'errors' }" @click="switchToErrors">
+        <button type="button" class="tab" :class="{ 'tab-active': activeTab === 'errors' }" @click="switchToErrors">
           {{ t('usage.tabs.errors') }}
         </button>
       </div>

@@ -961,11 +961,4 @@ defineExpose({ requestedModelStats, refreshData })
   position: relative;
   z-index: 1;
 }
-
-.views-admin-usage-view__role-filter {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-left: auto;
-}
 </style>

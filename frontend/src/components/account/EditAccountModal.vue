@@ -1563,7 +1563,7 @@
         </p>
       </div>
 
-      <OpenAIImageSizeTiersField v-if="account?.platform === 'openai'" v-model="openAIImageSizeTiers" class="mb-4" />
+      <OpenAIImageSizeTiersField v-if="account?.platform === 'openai'" v-model="openAIImageSizeTiers" class="acc-opt__tiers" />
 
       <!-- OpenAI 自动透传开关（OAuth/API Key） -->
       <div
@@ -1766,11 +1766,11 @@
       <!-- OpenAI API Key 图片结果：将 url 回填为 b64_json -->
       <div
         v-if="account?.platform === 'openai' && account?.type === 'apikey'"
-        class="flex items-center justify-between gap-4 border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="acc-opt__row"
       >
         <div>
-          <label class="input-label mb-0">{{ t('admin.accounts.openai.imagesUrlToB64Json') }}</label>
-          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          <label class="input-label acc-opt__label">{{ t('admin.accounts.openai.imagesUrlToB64Json') }}</label>
+          <p class="acc-opt__hint">
             {{ t('admin.accounts.openai.imagesUrlToB64JsonDesc') }}
           </p>
         </div>
@@ -1780,16 +1780,12 @@
           role="switch"
           :aria-checked="openAIImagesUrlToB64JsonEnabled"
           @click="openAIImagesUrlToB64JsonEnabled = !openAIImagesUrlToB64JsonEnabled"
-          :class="[
-            'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-            openAIImagesUrlToB64JsonEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-          ]"
+          class="acc-opt__switch"
+          :class="{ 'acc-opt__switch--on': openAIImagesUrlToB64JsonEnabled }"
         >
           <span
-            :class="[
-              'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-              openAIImagesUrlToB64JsonEnabled ? 'translate-x-5' : 'translate-x-0'
-            ]"
+            class="acc-opt__thumb"
+            :class="{ 'acc-opt__thumb--on': openAIImagesUrlToB64JsonEnabled }"
           />
         </button>
       </div>
@@ -1987,6 +1983,18 @@
           @update:quotaNotifyTotalThreshold="quotaNotifyState.total.threshold = $event"
           @update:quotaNotifyTotalThresholdType="quotaNotifyState.total.thresholdType = $event"
         />
+      </div>
+
+      <OpenAIResetCreditFields
+        v-if="account?.platform === 'openai' && account.type === 'oauth' && !isSparkShadow"
+        v-model="resetOptions"
+      />
+      <div v-if="account?.platform === 'openai' && account.type === 'apikey' && isCustomOpenAIBaseUrl(editBaseUrl)">
+        <label class="input-label">
+          <input v-model="ignoreDefaultTier" type="checkbox" />
+          {{ t('admin.accounts.openai.ignoreDefaultTier') }}
+        </label>
+        <p class="components-account-edit-account-modal__panel-18">{{ t('admin.accounts.openai.ignoreDefaultTierDesc') }}</p>
       </div>
 
       <!-- OpenAI API 长上下文计费开关 -->
@@ -2697,6 +2705,9 @@
 </template>
 
 <script setup lang="ts">
+import OpenAIResetCreditFields from './OpenAIResetCreditFields.vue'
+import { resetCreditExtra, resetCreditOptions } from './openaiResetCredit'
+import { isCustomOpenAIBaseUrl, OPENAI_IGNORE_DEFAULT_SERVICE_TIER_DOWNGRADE_EXTRA_KEY as tierKey } from './openaiServiceTierBilling'
 import DateTimePicker from '@/components/common/DateTimePicker.vue'
 import LoadingButtonContent from '@/components/common/LoadingButtonContent.vue'
 
@@ -3261,6 +3272,11 @@ const openaiPassthroughEnabled = ref(false)
 // OpenAI Codex namespace 工具摊平兼容开关（仅 OAuth），缺省关闭即原样保留
 const openaiFlattenNamespacesEnabled = ref(false)
 const openAILongContextBillingEnabled = ref(false)
+const resetOptions = ref(resetCreditOptions())
+const ignoreDefaultTier = ref(false)
+watch(editBaseUrl, () => {
+  if (!syncingForm.value) ignoreDefaultTier.value = false
+}, { flush: 'sync' })
 // OpenAI 订阅档位（Plus/Pro/Free）手动覆盖值,存于 credentials.plan_type;'' 表示清空/自动识别
 const editPlanType = ref<string>('')
 const openAICompactMode = ref<OpenAICompactMode>('auto')
@@ -3748,6 +3764,8 @@ const syncFormFromAccount = (newAccount: Account | null) => {
     openaiFlattenNamespacesEnabled.value =
       newAccount.type === 'oauth' && extra?.openai_responses_flatten_namespaces === true
     const longContextBillingValue = extra?.openai_long_context_billing_enabled
+    resetOptions.value = resetCreditOptions(extra)
+    ignoreDefaultTier.value = extra?.[tierKey] === true
     openAILongContextBillingEnabled.value = longContextBillingValue === true
     openAIImagesUrlToB64JsonEnabled.value = newAccount.type === 'apikey' && extra?.images_url_to_b64_json === true
     // plan_type 手动覆盖仅 OAuth 有实际调度语义(IsOpenAIChatGPTSubscription 要求 oauth),故只对 oauth 回填
@@ -4958,6 +4976,10 @@ const handleSubmit = async () => {
         delete newExtra.openai_long_context_billing_enabled
       } else {
         newExtra.openai_long_context_billing_enabled = openAILongContextBillingEnabled.value
+        if (props.account.type === 'oauth') Object.assign(newExtra, resetCreditExtra(resetOptions.value))
+        if (props.account.type === 'apikey') {
+          newExtra[tierKey] = isCustomOpenAIBaseUrl(editBaseUrl.value) && ignoreDefaultTier.value
+        }
       }
       if (openAICompactMode.value === 'auto') {
         delete newExtra.openai_compact_mode
@@ -5175,5 +5197,62 @@ const handleSubmit = async () => {
 
 .grok-media-card__warning-icon {
   flex-shrink: 0;
+}
+
+.acc-opt__tiers {
+  margin-bottom: 1rem;
+}
+
+.acc-opt__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.acc-opt__label {
+  margin-bottom: 0;
+}
+
+.acc-opt__hint {
+  margin: 0.25rem 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.acc-opt__switch {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius-full);
+  background: var(--color-border-strong);
+  cursor: pointer;
+  transition: background-color 200ms ease-in-out;
+}
+
+.acc-opt__switch--on {
+  background: var(--theme-accent);
+}
+
+.acc-opt__thumb {
+  pointer-events: none;
+  display: inline-block;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius-full);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  transform: translateX(0);
+  transition: transform 200ms ease-in-out;
+}
+
+.acc-opt__thumb--on {
+  transform: translateX(1.25rem);
 }
 </style>

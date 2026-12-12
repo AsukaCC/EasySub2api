@@ -92,6 +92,9 @@ var instructionsGPT6Sol string
 //go:embed instructions_gpt6_luna.txt
 var instructionsGPT6Luna string
 
+//go:embed codex_gpt63_astra.json
+var CodexGPT63AstraMetadata []byte
+
 //go:embed codex_gpt62_sol.json
 var codexGPT62SolMetadata []byte
 
@@ -144,6 +147,8 @@ func latestCodexInstructions() string {
 func CodexBaseInstructionsForModel(model string) string {
 	m := CanonicalizeOpenAIModelAliasSpelling(model)
 	switch {
+	case IsGPT63Astra(model):
+		return codexInstructionsTemplate(CodexGPT63AstraMetadata)
 	case GPT62Or63BaseModel(model) == "gpt-6.2-sol":
 		return codexInstructionsTemplate(codexGPT62SolMetadata)
 	case GPT62Or63BaseModel(model) == "gpt-6.2-astra":

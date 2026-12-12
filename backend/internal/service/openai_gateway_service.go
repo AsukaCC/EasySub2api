@@ -255,6 +255,7 @@ type OpenAIForwardResult struct {
 	// response before any client-facing rewrite or protocol conversion.
 	UpstreamResponseModel         string
 	UpstreamResponseModelConflict bool
+	UpstreamResponseServiceTier   string
 	// UpstreamEndpoint is the actual upstream API path used for this request.
 	// It avoids guessing when one downstream protocol can use multiple upstream endpoints.
 	UpstreamEndpoint string
@@ -441,6 +442,7 @@ var ErrNoAvailableCompactAccounts = errors.New("no available accounts support /r
 // OpenAIGatewayService handles OpenAI API gateway operations
 type OpenAIGatewayService struct {
 	codexCredits          *codexCreditResolver
+	autoResetQuota        *OpenAIQuotaService
 	accountRepo           AccountRepository
 	apiKeyRepo            APIKeyRepository
 	apiKeyQuotaUpdater    APIKeyQuotaUpdater

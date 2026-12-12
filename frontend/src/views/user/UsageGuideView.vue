@@ -69,9 +69,9 @@ onMounted(load)
 .usage-guide-page { width: min(1080px, 100%); margin: 0 auto; }
 .usage-guide-card { overflow: hidden; }
 .usage-guide-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.5rem 1.75rem; border-bottom: 1px solid var(--glass-border); }
-.usage-guide-header h1 { margin: 0; font-size: 1.5rem; }
+.usage-guide-header h1 { margin: 0; font-size: var(--font-size-2xl); }
 .usage-guide-header p { margin: .45rem 0 0; color: var(--color-text-secondary); }
-.usage-guide-header time { flex: 0 0 auto; color: var(--color-text-secondary); font-size: .85rem; }
+.usage-guide-header time { flex: 0 0 auto; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 .usage-guide-content { padding: 1.75rem; line-height: 1.75; }
 .usage-guide-state { display: grid; place-items: center; gap: .75rem; min-height: 220px; padding: 2rem; color: var(--color-text-secondary); text-align: center; }
 .usage-guide-state--error { color: var(--color-text-danger); }

@@ -368,7 +368,7 @@ onBeforeUnmount(() => {
 .account-profit-modal h4 {
   margin: 0;
   color: var(--color-text-primary);
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-base);
   font-weight: 650;
   line-height: 1.25;
 }

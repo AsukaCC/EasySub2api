@@ -1,20 +1,20 @@
 <template>
   <section
     data-testid="grok-model-diagnostics"
-    class="min-w-0 max-w-full overflow-hidden rounded-xl border border-gray-200 bg-white text-sm text-gray-700 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200"
+    class="grok-diag"
   >
     <div
       data-testid="grok-diagnostics-summary"
-      class="flex flex-wrap items-center justify-between gap-3 p-4"
+      class="grok-diag__summary"
     >
-      <div class="min-w-0">
-        <div class="flex flex-wrap items-center gap-2">
-          <h3 class="text-sm font-medium text-gray-900 dark:text-gray-100">
+      <div class="grok-diag__summary-info">
+        <div class="grok-diag__title-row">
+          <h3 class="grok-diag__title">
             {{ t('admin.accounts.grokModelDiagnostics.catalogTitle') }}
           </h3>
           <p data-testid="grok-diagnostics-state" :class="stateClass">{{ headline }}</p>
         </div>
-        <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">
+        <p class="grok-diag__meta">
           <span v-if="modelCountLabel">{{ modelCountLabel }}</span>
           <span v-if="catalogHost">{{ modelCountLabel ? ' · ' : '' }}{{ catalogHost }}</span>
           <span data-testid="grok-diagnostics-last-success">
@@ -32,32 +32,32 @@
         :disabled="syncing || loading"
         @click="requestSync"
       >
-        <Icon name="refresh" size="xs" aria-hidden="true" class="max-sm:hidden" />
+        <Icon name="refresh" size="xs" aria-hidden="true" class="grok-diag__sync-icon" />
         {{ syncing ? t('common.loading') : t('admin.accounts.grokModelDiagnostics.syncCatalog') }}
       </button>
     </div>
 
-    <p v-if="loading" class="px-4 pb-3 text-xs text-gray-500 dark:text-dark-400">
+    <p v-if="loading" class="grok-diag__status-line">
       {{ t('common.loading') }}
     </p>
     <p
       v-if="refreshFailed"
       data-testid="grok-diagnostics-refresh-failed"
-      class="px-4 pb-3 text-xs text-red-600 dark:text-red-400"
+      class="grok-diag__status-line grok-diag__status-line--err"
     >
       {{ t('admin.accounts.grokModelDiagnostics.refreshFailed') }}
     </p>
 
     <div
       v-if="showFailureNotice || showFallbackNotice || showStateNotice || showPreviousValid"
-      class="mx-4 mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
+      class="grok-diag__notice"
     >
-      <p v-if="showFailureNotice" class="flex items-start gap-2">
-        <Icon name="exclamationTriangle" size="xs" aria-hidden="true" class="mt-0.5 shrink-0" />
+      <p v-if="showFailureNotice" class="grok-diag__notice-row">
+        <Icon name="exclamationTriangle" size="xs" aria-hidden="true" class="grok-diag__notice-icon" />
         <span>{{ attemptErrorLabel }}</span>
       </p>
-      <p v-if="showFallbackNotice" class="flex items-start gap-2">
-        <Icon name="exclamationTriangle" size="xs" aria-hidden="true" class="mt-0.5 shrink-0" />
+      <p v-if="showFallbackNotice" class="grok-diag__notice-row">
+        <Icon name="exclamationTriangle" size="xs" aria-hidden="true" class="grok-diag__notice-icon" />
         <span>{{ t('admin.accounts.grokModelDiagnostics.fallbackNotice') }}</span>
       </p>
       <p v-if="showPreviousValid">{{ t('admin.accounts.grokModelDiagnostics.previousCatalogValid') }}</p>
@@ -68,17 +68,17 @@
 
     <div
       v-if="missingMappings.length > 0"
-      class="mx-4 mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
+      class="grok-diag__notice"
     >
-      <p data-testid="grok-diagnostics-missing-summary" class="flex items-start gap-2">
-        <Icon name="exclamationTriangle" size="xs" aria-hidden="true" class="mt-0.5 shrink-0" />
+      <p data-testid="grok-diagnostics-missing-summary" class="grok-diag__notice-row">
+        <Icon name="exclamationTriangle" size="xs" aria-hidden="true" class="grok-diag__notice-icon" />
         <span>{{ t('admin.accounts.grokModelDiagnostics.missingSummary', { count: missingMappings.length }) }}</span>
       </p>
-      <p class="mt-1">{{ t('admin.accounts.grokModelDiagnostics.summaryNotice') }}</p>
+      <p class="grok-diag__notice-sub">{{ t('admin.accounts.grokModelDiagnostics.summaryNotice') }}</p>
       <button
         type="button"
         data-testid="grok-diagnostics-difference-toggle"
-        class="mt-2 inline-flex items-center gap-1 font-medium"
+        class="grok-diag__diff-toggle"
         :aria-expanded="differencesOpen"
         :aria-controls="differencesId"
         @click="differencesOpen = !differencesOpen"
@@ -87,7 +87,7 @@
           name="chevronRight"
           size="xs"
           aria-hidden="true"
-          :class="differencesOpen ? 'rotate-90' : ''"
+          :class="{ 'grok-diag__chevron--open': differencesOpen }"
         />
         {{ differencesOpen
           ? t('admin.accounts.grokModelDiagnostics.hideDifferences')
@@ -97,13 +97,13 @@
         v-if="differencesOpen"
         :id="differencesId"
         data-testid="grok-diagnostics-difference-list"
-        class="mt-2 space-y-2"
+        class="grok-diag__diff-list"
       >
         <p>{{ t('admin.accounts.grokModelDiagnostics.notListed') }} {{ t('admin.accounts.grokModelDiagnostics.compatibilityNotice') }}</p>
         <p v-if="attemptStatus === 'configured_fallback'">
           {{ t('admin.accounts.grokModelDiagnostics.lastSuccessRelative', { time: lastSuccessRelative }) }}
         </p>
-        <ul class="space-y-2">
+        <ul class="grok-diag__list">
           <li v-for="(item, index) in missingMappings" :key="`${item.requested}-${index}`">
             <MappingRow :item="item" :status="''" />
           </li>
@@ -111,11 +111,11 @@
       </div>
     </div>
 
-    <div class="border-t border-gray-200 dark:border-dark-600">
+    <div class="grok-diag__details-wrap">
       <button
         type="button"
         data-testid="grok-diagnostics-details-toggle"
-        class="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium text-gray-800 dark:text-gray-100"
+        class="grok-diag__details-btn"
         :aria-expanded="detailsOpen"
         :aria-controls="detailsId"
         @click="detailsOpen = !detailsOpen"
@@ -124,7 +124,7 @@
           name="chevronRight"
           size="xs"
           aria-hidden="true"
-          :class="detailsOpen ? 'rotate-90' : ''"
+          :class="{ 'grok-diag__chevron--open': detailsOpen }"
         />
         {{ t('admin.accounts.grokModelDiagnostics.details') }}
       </button>
@@ -132,26 +132,26 @@
         v-if="detailsOpen"
         :id="detailsId"
         data-testid="grok-diagnostics-details"
-        class="border-t border-gray-200 p-4 dark:border-dark-600"
+        class="grok-diag__details"
       >
-        <dl class="space-y-3 text-xs">
+        <dl class="grok-diag__dl">
           <div>
-            <dt class="text-gray-500 dark:text-dark-400">
+            <dt class="grok-diag__dt">
               {{ effectiveState !== 'fresh'
                 ? t('admin.accounts.grokModelDiagnostics.historicalSource')
                 : t('admin.accounts.grokModelDiagnostics.source') }}
             </dt>
-            <dd data-testid="grok-diagnostics-endpoint" class="min-w-0 break-all font-mono text-xs">
+            <dd data-testid="grok-diagnostics-endpoint" class="grok-diag__mono">
               {{ diagnostics?.endpoint || t('admin.accounts.grokModelDiagnostics.unknown') }}
             </dd>
           </div>
           <div>
-            <dt class="text-gray-500 dark:text-dark-400">{{ t('admin.accounts.grokModelDiagnostics.lastSuccess') }}</dt>
-            <dd>{{ observedTime(diagnostics?.fetched_at) }}</dd>
+            <dt class="grok-diag__dt">{{ t('admin.accounts.grokModelDiagnostics.lastSuccess') }}</dt>
+            <dd class="grok-diag__dd">{{ observedTime(diagnostics?.fetched_at) }}</dd>
           </div>
           <div>
-            <dt class="text-gray-500 dark:text-dark-400">{{ t('admin.accounts.grokModelDiagnostics.lastAttempt') }}</dt>
-            <dd data-testid="grok-diagnostics-last-attempt" class="min-w-0 break-all">
+            <dt class="grok-diag__dt">{{ t('admin.accounts.grokModelDiagnostics.lastAttempt') }}</dt>
+            <dd data-testid="grok-diagnostics-last-attempt" class="grok-diag__dd grok-diag__break">
               <template v-if="diagnostics?.last_attempt">
                 {{ attemptLabel }}
                 <template v-if="attemptDetail"> {{ attemptDetail }}</template>
@@ -162,36 +162,36 @@
           </div>
         </dl>
 
-        <div class="mt-4">
-          <h4 class="text-sm font-medium text-gray-900 dark:text-gray-100">
+        <div class="grok-diag__section">
+          <h4 class="grok-diag__title">
             {{ effectiveState !== 'fresh'
               ? t('admin.accounts.grokModelDiagnostics.historicalModels')
               : t('admin.accounts.grokModelDiagnostics.upstreamModels') }}
           </h4>
-          <ul class="mt-1 max-h-48 space-y-1 overflow-y-auto">
+          <ul class="grok-diag__models">
             <li
               v-for="model in diagnostics?.models ?? []"
               :key="model"
               data-testid="grok-diagnostics-model"
-              class="min-w-0 break-all font-mono text-xs"
+              class="grok-diag__mono"
             >
               {{ model }}
             </li>
           </ul>
         </div>
 
-        <div class="mt-4" data-testid="grok-diagnostics-mappings">
-          <h4 class="text-sm font-medium text-gray-900 dark:text-gray-100">
+        <div class="grok-diag__section" data-testid="grok-diagnostics-mappings">
+          <h4 class="grok-diag__title">
             {{ t('admin.accounts.grokModelDiagnostics.savedMappings') }}
           </h4>
-          <p v-if="hasFreshGaps" class="mt-1 text-xs text-gray-500 dark:text-dark-400">
+          <p v-if="hasFreshGaps" class="grok-diag__meta">
             {{ t('admin.accounts.grokModelDiagnostics.compatibilityNotice') }}
           </p>
-          <div class="mt-2 hidden text-xs text-gray-500 dark:text-dark-400 sm:grid sm:grid-cols-2 sm:gap-3">
+          <div class="grok-diag__map-head">
             <span>{{ t('admin.accounts.grokModelDiagnostics.requestColumn') }}</span>
             <span>{{ t('admin.accounts.grokModelDiagnostics.targetColumn') }}</span>
           </div>
-          <ul class="mt-2 space-y-2">
+          <ul class="grok-diag__list grok-diag__map-list">
             <li v-for="(item, index) in diagnostics?.mappings ?? []" :key="`${item.requested}-${index}`">
               <MappingRow :item="item" :status="mappingStatus(item)" />
             </li>
@@ -203,9 +203,9 @@
     <p
       v-if="dirty"
       data-testid="grok-diagnostics-dirty"
-      class="flex items-start gap-2 px-4 py-3 text-xs text-gray-500 dark:text-dark-400"
+      class="grok-diag__dirty"
     >
-      <Icon name="infoCircle" size="xs" aria-hidden="true" class="mt-0.5 shrink-0" />
+      <Icon name="infoCircle" size="xs" aria-hidden="true" class="grok-diag__notice-icon" />
       <span>{{ t('admin.accounts.grokModelDiagnostics.savedConfigHint') }}</span>
     </p>
   </section>
@@ -372,12 +372,12 @@ const stateClass = computed(() => {
     || attemptStatus.value === 'failed'
     || attemptStatus.value === 'configured_fallback'
   if (!attention && effectiveState.value === 'fresh') {
-    return 'text-xs font-medium text-emerald-700 dark:text-emerald-300'
+    return 'grok-diag__state grok-diag__state--ok'
   }
   if (effectiveState.value === 'unknown' && attemptStatus.value !== 'failed' && attemptStatus.value !== 'configured_fallback') {
-    return 'text-xs font-medium text-gray-500 dark:text-dark-400'
+    return 'grok-diag__state grok-diag__state--muted'
   }
-  return 'text-xs font-medium text-amber-800 dark:text-amber-200'
+  return 'grok-diag__state grok-diag__state--warn'
 })
 
 const attemptLabel = computed(() => {
@@ -442,18 +442,18 @@ const MappingRow = defineComponent({
     status: { type: String, default: '' }
   },
   setup(rowProps) {
-    return () => h('div', { class: 'grid grid-cols-1 gap-1 sm:grid-cols-2 sm:items-start sm:gap-3' }, [
-      h('div', { class: 'min-w-0 break-all font-mono text-xs' }, rowProps.item.requested),
-      h('div', { class: 'flex min-w-0 items-start gap-1' }, [
+    return () => h('div', { class: 'grok-diag__map-row' }, [
+      h('div', { class: 'grok-diag__mono' }, rowProps.item.requested),
+      h('div', { class: 'grok-diag__map-target' }, [
         rowProps.item.upstream
-          ? h(Icon, { name: 'arrowRight', size: 'xs', 'aria-hidden': 'true', class: 'mt-0.5 shrink-0' })
+          ? h(Icon, { name: 'arrowRight', size: 'xs', 'aria-hidden': 'true', class: 'grok-diag__notice-icon' })
           : null,
-        h('div', { class: 'min-w-0' }, [
+        h('div', { class: 'grok-diag__map-val' }, [
           rowProps.item.upstream
-            ? h('div', { class: 'min-w-0 break-all font-mono text-xs' }, rowProps.item.upstream)
+            ? h('div', { class: 'grok-diag__mono' }, rowProps.item.upstream)
             : null,
           rowProps.status
-            ? h('div', { class: 'text-xs' }, rowProps.status)
+            ? h('div', { class: 'grok-diag__map-status' }, rowProps.status)
             : null
         ])
       ])
@@ -461,3 +461,274 @@ const MappingRow = defineComponent({
   }
 })
 </script>
+
+<style scoped lang="scss">
+.grok-diag {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.grok-diag__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.grok-diag__summary-info {
+  min-width: 0;
+}
+
+.grok-diag__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.grok-diag__title {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.grok-diag__state {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.grok-diag__state--ok {
+  color: var(--color-text-success);
+}
+
+.grok-diag__state--muted {
+  color: var(--color-text-tertiary);
+}
+
+.grok-diag__state--warn {
+  color: var(--color-text-warning);
+}
+
+.grok-diag__meta {
+  margin: 0.25rem 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.grok-diag__sync-icon {
+  @media (max-width: 639px) {
+    display: none;
+  }
+}
+
+.grok-diag__status-line {
+  margin: 0;
+  padding: 0 1rem 0.75rem;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.grok-diag__status-line--err {
+  color: var(--color-text-danger);
+}
+
+.grok-diag__notice {
+  margin: 0 1rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-warning-border);
+  background: var(--glass-tint-warning);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-warning);
+
+  p {
+    margin: 0;
+  }
+
+  p + p {
+    margin-top: 0.25rem;
+  }
+}
+
+.grok-diag__notice-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.grok-diag__notice-icon {
+  margin-top: 0.125rem;
+  flex-shrink: 0;
+}
+
+.grok-diag__notice-sub {
+  margin-top: 0.25rem;
+}
+
+.grok-diag__diff-toggle {
+  margin-top: 0.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--font-weight-medium);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  cursor: pointer;
+}
+
+.grok-diag__chevron--open {
+  transform: rotate(90deg);
+}
+
+.grok-diag__diff-list {
+  margin-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.grok-diag__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.grok-diag__details-wrap {
+  border-top: 1px solid var(--color-border);
+}
+
+.grok-diag__details-btn {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.grok-diag__details {
+  padding: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.grok-diag__dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  font-size: var(--font-size-xs);
+}
+
+.grok-diag__dt {
+  color: var(--color-text-tertiary);
+}
+
+.grok-diag__dd {
+  margin: 0;
+}
+
+.grok-diag__break {
+  min-width: 0;
+  word-break: break-all;
+}
+
+.grok-diag__mono,
+:deep(.grok-diag__mono) {
+  margin: 0;
+  min-width: 0;
+  word-break: break-all;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: var(--font-size-xs);
+}
+
+.grok-diag__section {
+  margin-top: 1rem;
+}
+
+.grok-diag__models {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 12rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.grok-diag__map-head {
+  display: none;
+  margin-top: 0.5rem;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+
+  @media (min-width: 640px) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+}
+
+.grok-diag__map-list {
+  margin-top: 0.5rem;
+}
+
+:deep(.grok-diag__map-row) {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.25rem;
+
+  @media (min-width: 640px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 0.75rem;
+  }
+}
+
+:deep(.grok-diag__map-target) {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+:deep(.grok-diag__map-val) {
+  min-width: 0;
+}
+
+:deep(.grok-diag__map-status) {
+  font-size: var(--font-size-xs);
+}
+
+.grok-diag__dirty {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+</style>

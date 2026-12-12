@@ -29,13 +29,13 @@ function update(patch: Partial<BackupMonthlyArchiveConfig>) { emit('update:model
 function toggleDay(day: number) { update({ days: props.modelValue.days.includes(day) ? props.modelValue.days.filter(value => value !== day) : [...props.modelValue.days, day].sort((a, b) => a-b) }) }
 </script>
 <style scoped>
-.archive-settings { border-top: 1px solid var(--border-color); padding-top: 16px; margin-top: 16px; }
+.archive-settings { border-top: 1px solid var(--color-border); padding-top: 16px; margin-top: 16px; }
 .archive-settings__heading { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
-.archive-settings h4 { font-size: 14px; margin: 0; }
-.archive-settings label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.archive-settings h4 { font-size: var(--font-size-sm); margin: 0; }
+.archive-settings label { display: flex; align-items: center; gap: 6px; font-size: var(--font-size-xs); }
 .archive-settings__body { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 12px; }
 .archive-settings fieldset { border: 0; padding: 0; min-width: 0; }
-.archive-settings legend { font-size: 12px; margin-bottom: 8px; }
+.archive-settings legend { font-size: var(--font-size-xs); margin-bottom: 8px; }
 .archive-settings__days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 12px; }
 .archive-settings__days label { min-height: 32px; }
 .archive-settings__retention { display: grid; align-content: start; gap: 12px; }

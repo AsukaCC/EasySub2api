@@ -228,11 +228,11 @@ onMounted(refreshAll)
 }
 
 /* ---- 右栏:分时优惠卡紧凑 ---- */
-.dashboard-page__side :deep(.dashboard-dynamic-rate-offer__header) {
+.dashboard-page__side :deep(.dynamic-rate-offer__header) {
   padding: 0.625rem 1rem;
 }
 
-.dashboard-page__side :deep(.dashboard-dynamic-rate-offer__item) {
+.dashboard-page__side :deep(.dynamic-rate-offer__item) {
   padding: 0.625rem 1rem;
 }
 

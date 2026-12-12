@@ -255,13 +255,13 @@
 
         <div class="reasoning-pricing" data-testid="reasoning-effort-multipliers">
           <div class="reasoning-pricing__heading">
-            <label class="text-xs font-medium text-gray-500 dark:text-gray-400">
+            <label class="reasoning-pricing__title">
               {{ t('admin.channels.form.reasoningEffortMultipliers') }}
             </label>
             <button
               v-if="Object.keys(entry.reasoning_effort_multipliers || {}).length"
               type="button"
-              class="text-xs text-gray-500 hover:text-red-500"
+              class="reasoning-pricing__clear"
               @click="emit('update', { ...entry, reasoning_effort_multipliers: {} })"
             >
               {{ t('admin.channels.form.clearReasoningEffortMultipliers') }}
@@ -269,7 +269,7 @@
           </div>
           <label class="reasoning-pricing__inherit"><input type="checkbox" :checked="entry.reasoning_effort_multipliers == null" @change="emit('update', { ...entry, reasoning_effort_multipliers: ($event.target as HTMLInputElement).checked ? null : {} })" />{{ t('admin.channels.form.inheritReasoningEffortMultipliers') }}</label>
           <div v-if="entry.reasoning_effort_multipliers != null" class="reasoning-pricing__grid">
-            <label v-for="effort in REASONING_EFFORT_LEVELS" :key="effort" class="text-xs text-gray-500 dark:text-gray-400">
+            <label v-for="effort in REASONING_EFFORT_LEVELS" :key="effort" class="reasoning-pricing__effort">
               {{ effort }}
               <input
                 :value="entry.reasoning_effort_multipliers?.[effort]"
@@ -285,7 +285,7 @@
               />
             </label>
           </div>
-          <p v-if="reasoningEffortMultiplierError" role="alert" class="mt-1 text-xs text-red-500">
+          <p v-if="reasoningEffortMultiplierError" role="alert" class="reasoning-pricing__error">
             {{ reasoningEffortMultiplierError }}
           </p>
         </div>
@@ -438,11 +438,16 @@ async function onModelsUpdate(newModels: string[]) {
 </script>
 
 <style scoped>
-.reasoning-pricing { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-color); }
+.reasoning-pricing { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--color-border); }
 .reasoning-pricing__heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.reasoning-pricing__inherit { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 12px; }
+.reasoning-pricing__title { font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); color: var(--color-text-tertiary); }
+.reasoning-pricing__clear { padding: 0; border: 0; background: transparent; font-size: var(--font-size-xs); color: var(--color-text-tertiary); cursor: pointer; }
+.reasoning-pricing__clear:hover { color: var(--color-text-danger); }
+.reasoning-pricing__inherit { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: var(--font-size-xs); }
 .reasoning-pricing__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
 .reasoning-pricing__grid input { width: 100%; min-width: 0; }
+.reasoning-pricing__effort { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--font-size-xs); color: var(--color-text-tertiary); }
+.reasoning-pricing__error { margin: 0.25rem 0 0; font-size: var(--font-size-xs); color: var(--color-text-danger); }
 .collapsible-content {
   display: grid;
   grid-template-rows: 1fr;

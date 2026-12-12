@@ -32,6 +32,24 @@
       </div>
 
       <!-- OpenAI passthrough -->
+      <div v-if="allOpenAIOAuthOnly" class="components-account-bulk-edit-account-modal__panel-3">
+        <label class="input-label">
+          <input v-model="applyResetOptions" type="checkbox" />
+          {{ t('admin.accounts.openai.bulkResetCredit') }}
+        </label>
+        <OpenAIResetCreditFields v-if="applyResetOptions" v-model="resetOptions" />
+      </div>
+      <div v-if="canEditTier" class="components-account-bulk-edit-account-modal__panel-3">
+        <label class="input-label">
+          <input v-model="applyTier" type="checkbox" />
+          {{ t('admin.accounts.openai.bulkDefaultTier') }}
+        </label>
+        <label v-if="applyTier" class="input-label">
+          <input v-model="ignoreDefaultTier" type="checkbox" />
+          {{ t('admin.accounts.openai.ignoreDefaultTier') }}
+        </label>
+        <p class="components-account-bulk-edit-account-modal__description-3">{{ t('admin.accounts.openai.ignoreDefaultTierDesc') }}</p>
+      </div>
       <div
         v-if="allOpenAIPassthroughCapable"
         class="components-account-bulk-edit-account-modal__panel-3"
@@ -196,12 +214,12 @@
       <!-- OpenAI images: size tier routing -->
       <div
         v-if="allOpenAIPassthroughCapable"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="bulk-img-tiers"
       >
-        <div class="mb-3 flex items-center justify-between gap-4">
+        <div class="bulk-img-tiers__header">
           <label
             id="bulk-edit-openai-image-size-tiers-label"
-            class="input-label mb-0"
+            class="input-label bulk-img-tiers__label"
             for="bulk-edit-openai-image-size-tiers-enabled"
           >
             {{ t('admin.accounts.openai.imageSizeTiers') }}
@@ -212,12 +230,12 @@
             data-testid="bulk-edit-openai-image-size-tiers-enabled"
             type="checkbox"
             aria-controls="bulk-edit-openai-image-size-tiers-body"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+            class="bulk-img-tiers__check"
           />
         </div>
         <div
           id="bulk-edit-openai-image-size-tiers-body"
-          :class="!enableOpenAIImageSizeTiers && 'pointer-events-none opacity-50'"
+          :class="{ 'bulk-img-tiers__body--off': !enableOpenAIImageSizeTiers }"
           role="group"
           aria-labelledby="bulk-edit-openai-image-size-tiers-label"
         >
@@ -1502,6 +1520,9 @@
 </template>
 
 <script setup lang="ts">
+import OpenAIResetCreditFields from './OpenAIResetCreditFields.vue'
+import { resetCreditExtra, resetCreditOptions } from './openaiResetCredit'
+import { isCustomOpenAIBaseUrl, OPENAI_IGNORE_DEFAULT_SERVICE_TIER_DOWNGRADE_EXTRA_KEY as tierKey } from './openaiServiceTierBilling'
 import LoadingButtonContent from '@/components/common/LoadingButtonContent.vue'
 
 import { ref, watch, computed } from 'vue'
@@ -1744,6 +1765,11 @@ const openaiPassthroughEnabled = ref(false)
 // Codex namespace 工具摊平兼容开关（仅 OAuth），缺省关闭即原样保留
 const openaiFlattenNamespacesEnabled = ref(false)
 const openAILongContextBillingEnabled = ref(false)
+const applyResetOptions = ref(false)
+const resetOptions = ref(resetCreditOptions())
+const applyTier = ref(false)
+const ignoreDefaultTier = ref(false)
+const canEditTier = computed(() => allOpenAIAPIKey.value && (!enableBaseUrl.value || isCustomOpenAIBaseUrl(baseUrl.value)))
 const openAIImageSizeTiers = ref<OpenAIImageSizeTier[]>([...OPENAI_IMAGE_SIZE_TIERS])
 const openAIEndpointCapabilities = ref<OpenAIEndpointCapability[]>([
   'chat_completions',
@@ -2066,6 +2092,8 @@ const buildUpdatePayload = (): Record<string, unknown> | null => {
     const extra = ensureExtra()
     extra.openai_long_context_billing_enabled = openAILongContextBillingEnabled.value
   }
+  if (applyResetOptions.value && allOpenAIOAuthOnly.value) Object.assign(ensureExtra(), resetCreditExtra(resetOptions.value))
+  if (applyTier.value && canEditTier.value) ensureExtra()[tierKey] = ignoreDefaultTier.value
 
   if (enableOpenAIImageSizeTiers.value && allOpenAIPassthroughCapable.value) {
     // extra 按 JSONB 合并写入，不限档位用空列表覆盖旧值。
@@ -2229,6 +2257,8 @@ const handleSubmit = async () => {
     enableOpenAIPassthrough.value ||
     enableOpenAIFlattenNamespaces.value ||
     (enableOpenAILongContextBilling.value && allOpenAIPassthroughCapable.value) ||
+    (applyResetOptions.value && allOpenAIOAuthOnly.value) ||
+    (applyTier.value && canEditTier.value) ||
     (enableOpenAIImageSizeTiers.value && allOpenAIPassthroughCapable.value) ||
     (enableOpenAIEndpointCapabilities.value && allOpenAIAPIKey.value) ||
     (enableOpenAIResponsesMode.value && allOpenAIAPIKey.value) ||
@@ -2366,6 +2396,10 @@ watch(
       enableOpenAIPassthrough.value = false
       enableOpenAIFlattenNamespaces.value = false
       enableOpenAILongContextBilling.value = false
+      applyResetOptions.value = false
+      resetOptions.value = resetCreditOptions()
+      applyTier.value = false
+      ignoreDefaultTier.value = false
       enableOpenAIImageSizeTiers.value = false
       enableOpenAIEndpointCapabilities.value = false
       enableOpenAIResponsesMode.value = false
@@ -2420,3 +2454,33 @@ watch(
   }
 )
 </script>
+
+<style scoped lang="scss">
+.bulk-img-tiers {
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.bulk-img-tiers__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.bulk-img-tiers__label {
+  margin-bottom: 0;
+}
+
+.bulk-img-tiers__check {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--theme-accent);
+}
+
+.bulk-img-tiers__body--off {
+  pointer-events: none;
+  opacity: 0.5;
+}
+</style>

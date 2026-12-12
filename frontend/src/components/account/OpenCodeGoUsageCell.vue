@@ -39,7 +39,7 @@ function refresh() { return run(() => refreshOpenCodeUsage(props.account.id)) }
 function toggle(enabled: boolean) { return run(() => setOpenCodeAutoRefresh(props.account.id, enabled)) }
 </script>
 <style scoped>
-.opencode-usage { min-width: 0; display: grid; gap: 4px; font-size: 11px; }
-.opencode-usage time { font-size: 10px; overflow-wrap: anywhere; opacity: .7; }
+.opencode-usage { min-width: 0; display: grid; gap: 4px; font-size: var(--font-size-2xs); }
+.opencode-usage time { font-size: var(--font-size-3xs); overflow-wrap: anywhere; opacity: .7; }
 .opencode-usage__controls, .opencode-usage label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 </style>

@@ -1050,7 +1050,15 @@ onBeforeUnmount(() => {
   margin-left: 2.125rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  overflow: hidden;
+  overflow-x: auto;
+}
+
+@media (max-width: 640px) {
+  .r2-guide-table-wrap,
+  .r2-guide-code-box,
+  .r2-guide-alert {
+    margin-left: 0;
+  }
 }
 
 .r2-guide-table {

@@ -34,6 +34,12 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	clearGrokResponsesClientToolMapping(c)
 	clearOpenAIResponsesClientToolMapping(c)
 	clearOpenAIResponsesNamespaceNames(c)
+	effectiveModel := resolveOpenAIAccountUpstreamModelForRequest(account, gjson.GetBytes(body, "model").String(), isOpenAIResponsesCompactPath(c))
+	body, policyErr := prepareAstraRequest(ctx, body, effectiveModel, nil)
+	if policyErr != nil {
+		writeAstraPolicyError(c, policyErr)
+		return nil, policyErr
+	}
 	filteredBody, err := filterOpenAIResponsesNoneReasoningEffortForAccount(account, body)
 	if err != nil {
 		writeChatCompletionsError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
@@ -1113,6 +1119,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			UpstreamModel:                 upstreamModel,
 			UpstreamResponseModel:         observedUpstreamResponseModel(c),
 			UpstreamResponseModelConflict: observedUpstreamResponseModelConflict(c),
+			UpstreamResponseServiceTier:   upstreamResponseModelObserverFromContext(c).ServiceTier(),
 			ServiceTier:                   serviceTier,
 			ReasoningEffort:               reasoningEffort,
 			Stream:                        reqStream,

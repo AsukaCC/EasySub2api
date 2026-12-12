@@ -348,8 +348,11 @@ func isOpenAICompatibleAccountEligibleForRequestBeforeProfit(ctx context.Context
 	if vetoed, _ := openAIImageSizeVetoReason(ctx, account); vetoed {
 		return false
 	}
-	if account != nil && CheckActiveModel(requestedModel, resolveOpenAIAccountUpstreamModelForRequest(account, requestedModel, requireCompact)) != nil {
-		return false
+	if account != nil {
+		upstream := resolveOpenAIAccountUpstreamModelForRequest(account, requestedModel, requireCompact)
+		if CheckActiveModel(requestedModel, upstream) != nil || (requireCompact && account.IsOpenAI() && account.isRateLimitActiveForKey(upstream)) {
+			return false
+		}
 	}
 	platform = NormalizeOpenAICompatiblePlatform(platform)
 	if account == nil || account.Platform != platform || !account.IsOpenAICompatible() ||

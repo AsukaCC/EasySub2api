@@ -358,6 +358,23 @@
   margin-top: 0.25rem;
 }
 
+.stat-trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.stat-trend-up {
+  color: var(--color-text-success);
+}
+
+.stat-trend-down {
+  color: var(--color-text-danger);
+}
+
 /* ============================================================
    4. 徽章系统 (Badges & Chips)
    ============================================================ */
@@ -397,7 +414,14 @@
   border-color: rgba(239, 68, 68, 0.25);
 }
 
-.badge-gray {
+.badge-info {
+  background: var(--color-info-subtle);
+  color: var(--color-text-info);
+  border-color: var(--color-info-border);
+}
+
+.badge-gray,
+.badge-secondary {
   background: var(--glass-bg-subtle);
   color: var(--color-text-secondary);
   border-color: var(--glass-border);

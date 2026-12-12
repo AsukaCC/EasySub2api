@@ -93,8 +93,8 @@
 
           <!-- Right: Actions -->
           <div class="views-admin-subscriptions-view__panel-8">
-            <div v-if="selectedCount > 0" class="subscription-bulk-actions">
-              <span class="subscription-bulk-actions__count">{{ t('admin.subscriptions.selectedCount', { count: selectedCount }) }}</span>
+            <div v-if="selectedCount > 0" class="sub-bulk-actions">
+              <span class="sub-bulk-actions__count">{{ t('admin.subscriptions.selectedCount', { count: selectedCount }) }}</span>
               <button
                 v-for="action in bulkActions"
                 :key="action"
@@ -521,7 +521,7 @@
         @submit.prevent="handleAssignSubscription"
         class="views-admin-subscriptions-view__form"
       >
-        <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+        <label class="batch-assign__toggle">
           <input v-model="batchAssignEnabled" type="checkbox" :disabled="submitting" @change="resetAssignUsers" />
           {{ t('admin.subscriptions.batchAssign.enable') }}
         </label>
@@ -569,22 +569,23 @@
                 type="button"
                 :disabled="submitting || (batchAssignEnabled && assignUsers.some(selected => selected.id === user.id))"
                 @click="selectUser(user)"
-                class="views-admin-subscriptions-view__action-2 disabled:opacity-50"
+                class="views-admin-subscriptions-view__action-2 batch-assign__option"
               >
                 <span class="views-admin-subscriptions-view__text">{{ user.email }}</span>
                 <span class="views-admin-subscriptions-view__text-2">#{{ user.id }}</span>
               </button>
             </div>
           </div>
-          <div v-if="batchAssignEnabled && assignUsers.length > 0" class="mt-2 space-y-2">
-            <p class="text-sm text-gray-600 dark:text-gray-400">
+          <div v-if="batchAssignEnabled && assignUsers.length > 0" class="batch-assign__selected">
+            <p class="batch-assign__count">
               {{ t('admin.subscriptions.batchAssign.selected', { count: assignUsers.length }) }}
             </p>
-            <ul class="max-h-40 space-y-1 overflow-y-auto">
-              <li v-for="user in assignUsers" :key="user.id" class="flex items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-1 text-sm dark:bg-dark-700">
-                <span class="truncate">{{ user.email }} <span class="text-gray-500">#{{ user.id }}</span></span>
+            <ul class="batch-assign__list">
+              <li v-for="user in assignUsers" :key="user.id" class="batch-assign__item">
+                <span class="batch-assign__user">{{ user.email }} <span class="batch-assign__uid">#{{ user.id }}</span></span>
                 <button
                   type="button"
+                  class="batch-assign__remove"
                   :disabled="submitting"
                   :aria-label="t('admin.subscriptions.batchAssign.removeUser', { email: user.email })"
                   @click="assignUsers = assignUsers.filter(selected => selected.id !== user.id)"
@@ -631,9 +632,9 @@
           <input v-model.number="assignForm.validity_days" type="number" min="1" max="36500" step="1" :disabled="submitting" class="input" />
           <p class="input-hint">{{ t('admin.subscriptions.validityHint') }}</p>
         </div>
-        <div v-if="batchAssignResult" class="space-y-2 text-sm" role="status">
+        <div v-if="batchAssignResult" class="batch-assign__result" role="status">
           <p>{{ t('admin.subscriptions.batchAssign.result', { success: batchAssignResult.success_count, failed: batchAssignResult.failed_count }) }}</p>
-          <ul v-if="batchAssignResult.errors.length" class="max-h-40 space-y-1 overflow-y-auto text-red-600 dark:text-red-400">
+          <ul v-if="batchAssignResult.errors.length" class="batch-assign__errors">
             <li v-for="(error, index) in batchAssignResult.errors" :key="index">{{ error }}</li>
           </ul>
           <p v-if="batchAssignResult.failed_count > 0" class="input-hint">{{ t('admin.subscriptions.batchAssign.retryHint') }}</p>
@@ -798,8 +799,8 @@
       width="normal"
       @close="closeOperationResult"
     >
-      <div class="subscription-operation-result">
-        <div class="subscription-operation-result__summary">
+      <div class="sub-op-result">
+        <div class="sub-op-result__summary">
           {{ operationResultSummary }}
           <span v-if="operationResult?.kind === 'issue'">
             {{ t('admin.subscriptions.operationResultTotalIssued', { count: operationResult.total_issued }) }}
@@ -808,16 +809,16 @@
         <div
           v-for="item in operationResult?.items || []"
           :key="`${item.subscription_id}-${item.success ? 'ok' : 'error'}`"
-          class="subscription-operation-result__item"
+          class="sub-op-result__item"
         >
-          <div class="subscription-operation-result__item-header">
-            <span class="subscription-operation-result__label">{{ item.label }}</span>
+          <div class="sub-op-result__item-header">
+            <span class="sub-op-result__label">{{ item.label }}</span>
             <span :class="['badge', item.success ? 'badge-success' : 'badge-danger']">
               {{ item.success ? t('admin.subscriptions.operationResultSuccess') : t('admin.subscriptions.operationResultFailed') }}
             </span>
           </div>
-          <p v-if="item.detail" class="subscription-operation-result__detail">{{ item.detail }}</p>
-          <p v-if="item.error" class="subscription-operation-result__error">
+          <p v-if="item.detail" class="sub-op-result__detail">{{ item.detail }}</p>
+          <p v-if="item.error" class="sub-op-result__error">
             {{ t('admin.subscriptions.operationResultError', { reason: item.error }) }}
           </p>
         </div>
@@ -1937,14 +1938,14 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.subscription-bulk-actions {
+.sub-bulk-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem;
 }
 
-.subscription-bulk-actions__count {
+.sub-bulk-actions__count {
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
   white-space: nowrap;
@@ -1959,14 +1960,14 @@ onUnmounted(() => {
   font-size: var(--font-size-3xs);
 }
 
-.subscription-operation-result {
+.sub-op-result {
   display: grid;
   gap: 0.75rem;
   max-height: min(60vh, 32rem);
   overflow-y: auto;
 }
 
-.subscription-operation-result__summary {
+.sub-op-result__summary {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1976,7 +1977,7 @@ onUnmounted(() => {
   font-weight: 600;
 }
 
-.subscription-operation-result__item {
+.sub-op-result__item {
   display: grid;
   gap: 0.35rem;
   padding: 0.75rem;
@@ -1985,14 +1986,14 @@ onUnmounted(() => {
   background: var(--glass-layer-inset-bg);
 }
 
-.subscription-operation-result__item-header {
+.sub-op-result__item-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
 }
 
-.subscription-operation-result__label {
+.sub-op-result__label {
   min-width: 0;
   overflow: hidden;
   color: var(--color-text-primary);
@@ -2002,12 +2003,12 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
-.subscription-operation-result__detail {
+.sub-op-result__detail {
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
 }
 
-.subscription-operation-result__error {
+.sub-op-result__error {
   color: var(--color-danger, #dc2626);
   font-size: var(--font-size-xs);
   overflow-wrap: anywhere;
@@ -2096,5 +2097,96 @@ onUnmounted(() => {
 
 .dark .reset-info {
   color: #60a5fa;
+}
+
+.batch-assign__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.batch-assign__option:disabled {
+  opacity: 0.5;
+}
+
+.batch-assign__selected {
+  margin-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.batch-assign__count {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-tertiary);
+}
+
+.batch-assign__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 10rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.batch-assign__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-subtle);
+  background: var(--glass-bg-subtle);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+}
+
+.batch-assign__user {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.batch-assign__uid {
+  color: var(--color-text-tertiary);
+}
+
+.batch-assign__remove {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-icon-muted);
+  cursor: pointer;
+}
+
+.batch-assign__result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+}
+
+.batch-assign__errors {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 10rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  color: var(--color-text-danger);
 }
 </style>

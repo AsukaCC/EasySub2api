@@ -694,9 +694,8 @@ onMounted(() => void load())
   display: block;
   padding: 0.25rem 0.5rem 0.125rem;
   color: var(--color-text-quaternary);
-  font-size: 0.625rem;
+  font-size: var(--font-size-3xs);
   font-weight: 700;
-  letter-spacing: 0.035em;
   text-transform: uppercase;
 }
 
@@ -771,7 +770,6 @@ onMounted(() => void load())
   border-bottom-color: var(--color-border);
   text-align: center;
   text-transform: uppercase;
-  letter-spacing: 0.035em;
 }
 
 .account-profit-view__group {
@@ -904,7 +902,7 @@ onMounted(() => void load())
   overflow: hidden;
   color: var(--color-text-quaternary);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.625rem;
+  font-size: var(--font-size-3xs);
   text-overflow: ellipsis;
 }
 
@@ -944,7 +942,7 @@ onMounted(() => void load())
 
 .account-profit-view__quota-values small {
   color: var(--color-text-quaternary);
-  font-size: 0.625rem;
+  font-size: var(--font-size-3xs);
 }
 
 .account-profit-view__quota-track {

@@ -35,7 +35,14 @@ export default {
         history: '测试历史（最近 7 天）', usageRecords: '查看用量记录', historyFailed: '测试历史加载失败',
         time: '时间', protocolEffort: '格式 / 思考强度', source: '来源', manual: '手动测试', scheduled: '定时测试',
         progress: '采样 {count}/{total}', allCandidates: '全部候选模型',
-        scope: '占比为 GPT / Claude 候选库内的相对归因，并非模型身份证明。未收录模型也会被归入最相似的候选。',
+        scope: '归因依据 GPT 和 Claude 候选库中的数字回答特征。证据不足时，测试会显示未能归因。',
+        attributedModel: '归因模型：{model}', notAttributed: '未能归因', unknown: '未知来源',
+        rejectReasons: {
+          outside_library_or_incompatible: '回答可能来自库外模型，或与参考样本差异过大。',
+          insufficient_margin_over_rival: '前两名候选的差距不足以区分。',
+          below_absolute_probability_floor: '最高候选的概率未达到最低阈值。',
+          default: '证据未达到归因阈值。'
+        },
         noModels: '没有可测试的文本模型', loadFailed: '模型列表加载失败，请重试。',
         pollFailed: '状态连接暂时中断，正在重连。', startFailed: '未能加入测试队列，请检查是否已有排队或运行中的测试。',
         skips: {
@@ -725,6 +732,14 @@ export default {
         flattenNamespacesDesc:
           '默认关闭：/responses 上的 namespace 工具声明原样转发，这正是 ChatGPT Codex 后端期望的形态。仅当该 OAuth 账号指向不认识 namespace 的兼容上游时才开启——摊平会把工具改名为 namespace__tool，使按 functions.<命名空间>.<工具> 寻址的模型（如 gpt-5.6 多智能体）无法调用。压缩（compact）请求不受该开关影响，始终摊平。',
         longContextBilling: 'API 长上下文计费',
+        ignoreDefaultTier: '忽略中转返回的 default 档位降级',
+        ignoreDefaultTierDesc: '仅适用于自定义中转地址。上游返回 default 时按请求档位计费，返回 flex 时仍按 flex 计费。',
+        autoResetCredit: '自动使用额度重置卡',
+        autoResetCreditDesc: '任一选中窗口的已用额度达到阈值时，优先使用最早到期的重置卡。',
+        resetCredit5h: '5 小时已用额度',
+        resetCredit7d: '7 天已用额度',
+        bulkResetCredit: '批量修改自动重置卡设置',
+        bulkDefaultTier: '批量修改中转档位计费',
         longContextBillingDesc: '默认关闭。仅当该账号的上游会按模型阈值收取 OpenAI API 长上下文费率时开启。',
         responsesWebsocketsV2: 'Responses WebSocket v2',
         responsesWebsocketsV2Desc:

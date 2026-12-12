@@ -1,25 +1,25 @@
 <template>
-  <div class="border-t border-gray-100 pt-4 dark:border-dark-700" data-testid="email-blacklist-editor">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-      <div class="min-w-0">
-        <label class="font-medium text-gray-900 dark:text-white">
+  <div class="email-blacklist" data-testid="email-blacklist-editor">
+    <div class="email-blacklist__header">
+      <div class="email-blacklist__info">
+        <label class="email-blacklist__title">
           {{ t('admin.settings.registration.emailBlacklist.title') }}
         </label>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <p class="email-blacklist__hint">
           {{ t('admin.settings.registration.emailBlacklist.hint') }}
         </p>
-        <p class="mt-2 text-sm" data-testid="email-blacklist-summary">
-          <span v-if="loading" class="text-gray-500 dark:text-gray-400">{{ t('common.loading') }}</span>
-          <span v-else-if="loadError" class="text-red-600 dark:text-red-400">
+        <p class="email-blacklist__summary" data-testid="email-blacklist-summary">
+          <span v-if="loading" class="email-blacklist__muted">{{ t('common.loading') }}</span>
+          <span v-else-if="loadError" class="email-blacklist__error">
             {{ t('admin.settings.registration.emailBlacklist.loadFailed') }}
-            <button type="button" class="ml-2 underline" @click="load">{{ t('admin.settings.registration.emailBlacklist.retry') }}</button>
+            <button type="button" class="email-blacklist__retry" @click="load">{{ t('admin.settings.registration.emailBlacklist.retry') }}</button>
           </span>
-          <span v-else class="text-gray-700 dark:text-gray-300">
+          <span v-else class="email-blacklist__count">
             {{ t('admin.settings.registration.emailBlacklist.count', { count: formatCount(savedEmails.length) }) }}
           </span>
         </p>
       </div>
-      <div class="flex shrink-0 gap-2">
+      <div class="email-blacklist__actions">
         <button
           type="button"
           class="btn btn-secondary btn-sm"
@@ -27,7 +27,7 @@
           data-testid="email-blacklist-check"
           @click="checkRegisteredUsers(savedEmails)"
         >
-          <Icon name="search" size="sm" class="mr-1" />
+          <Icon name="search" size="sm" />
           {{ t('admin.settings.registration.emailBlacklist.checkUsers') }}
         </button>
         <button
@@ -49,20 +49,20 @@
       :close-on-escape="false"
       @close="closeEditor"
     >
-      <div class="space-y-5">
+      <div class="email-blacklist__body">
         <section>
-          <label class="text-sm font-medium text-gray-700 dark:text-gray-300" for="email-blacklist-bulk">
+          <label class="email-blacklist__label" for="email-blacklist-bulk">
             {{ t('admin.settings.registration.emailBlacklist.bulkLabel') }}
           </label>
           <textarea
             id="email-blacklist-bulk"
             v-model="bulkInput"
             rows="5"
-            class="input mt-2 w-full font-mono text-sm"
+            class="input email-blacklist__textarea"
             :placeholder="t('admin.settings.registration.emailBlacklist.bulkPlaceholder')"
             data-testid="email-blacklist-bulk-input"
           />
-          <div class="mt-2 flex flex-wrap items-center gap-3">
+          <div class="email-blacklist__bulk-bar">
             <button
               type="button"
               class="btn btn-secondary btn-sm"
@@ -70,10 +70,10 @@
               data-testid="email-blacklist-bulk-add"
               @click="addBulk"
             >
-              <Icon name="plus" size="sm" class="mr-1" />
+              <Icon name="plus" size="sm" />
               {{ t('admin.settings.registration.emailBlacklist.bulkAdd') }}
             </button>
-            <span v-if="addResult" class="text-sm text-gray-600 dark:text-gray-400" data-testid="email-blacklist-add-result">
+            <span v-if="addResult" class="email-blacklist__add-res" data-testid="email-blacklist-add-result">
               {{
                 t('admin.settings.registration.emailBlacklist.addResult', {
                   added: formatCount(addResult.added),
@@ -84,7 +84,7 @@
           </div>
           <p
             v-if="addResult && addResult.invalid.length > 0"
-            class="mt-2 break-all text-sm text-amber-600 dark:text-amber-400"
+            class="email-blacklist__invalid"
             data-testid="email-blacklist-invalid"
           >
             {{
@@ -97,12 +97,12 @@
         </section>
 
         <section>
-          <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div class="text-sm font-medium text-gray-700 dark:text-gray-300">
+          <div class="email-blacklist__toolbar">
+            <div class="email-blacklist__label">
               {{ t('admin.settings.registration.emailBlacklist.listLabel', { count: formatCount(draft.length) }) }}
               <span
                 v-if="pendingAdded > 0 || pendingRemoved > 0"
-                class="ml-2 font-normal text-primary-600 dark:text-primary-400"
+                class="email-blacklist__pending"
                 data-testid="email-blacklist-pending"
               >
                 {{
@@ -113,17 +113,17 @@
                 }}
               </span>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="email-blacklist__search">
               <input
                 v-model="search"
                 type="search"
-                class="input w-full text-sm sm:w-64"
+                class="input email-blacklist__search-in"
                 :placeholder="t('admin.settings.registration.emailBlacklist.searchPlaceholder')"
                 data-testid="email-blacklist-search"
               />
               <button
                 type="button"
-                class="btn btn-secondary btn-sm shrink-0"
+                class="btn btn-secondary btn-sm email-blacklist__clear"
                 :disabled="draft.length === 0"
                 data-testid="email-blacklist-clear"
                 @click="clearDraft"
@@ -133,32 +133,29 @@
             </div>
           </div>
 
-          <div class="mt-2 max-h-80 overflow-y-auto rounded-lg border border-gray-200 dark:border-dark-600">
-            <p v-if="draft.length === 0" class="p-4 text-sm text-gray-500 dark:text-gray-400">
+          <div class="email-blacklist__list-box">
+            <p v-if="draft.length === 0" class="email-blacklist__empty">
               {{ t('admin.settings.registration.emailBlacklist.empty') }}
             </p>
-            <p v-else-if="filtered.length === 0" class="p-4 text-sm text-gray-500 dark:text-gray-400">
+            <p v-else-if="filtered.length === 0" class="email-blacklist__empty">
               {{ t('admin.settings.registration.emailBlacklist.noMatch') }}
             </p>
-            <ul v-else class="divide-y divide-gray-100 dark:divide-dark-700">
+            <ul v-else class="email-blacklist__list">
               <li
                 v-for="email in visible"
                 :key="email"
-                class="flex items-center justify-between gap-3 px-3 py-1.5"
+                class="email-blacklist__row"
                 data-testid="email-blacklist-row"
               >
-                <span class="min-w-0 truncate font-mono text-sm text-gray-800 dark:text-gray-200" :title="email">
+                <span class="email-blacklist__email" :title="email">
                   {{ email }}
-                  <span
-                    v-if="!savedSet.has(email)"
-                    class="ml-2 rounded bg-primary-50 px-1.5 py-0.5 font-sans text-xs text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
-                  >
+                  <span v-if="!savedSet.has(email)" class="email-blacklist__tag">
                     {{ t('admin.settings.registration.emailBlacklist.newTag') }}
                   </span>
                 </span>
                 <button
                   type="button"
-                  class="shrink-0 rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-dark-700 dark:hover:text-red-400"
+                  class="email-blacklist__remove"
                   :title="t('admin.settings.registration.emailBlacklist.remove')"
                   :aria-label="t('admin.settings.registration.emailBlacklist.remove')"
                   @click="removeEmail(email)"
@@ -168,17 +165,17 @@
               </li>
             </ul>
           </div>
-          <p v-if="filtered.length > VISIBLE_LIMIT" class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+          <p v-if="filtered.length > VISIBLE_LIMIT" class="email-blacklist__note">
             {{ t('admin.settings.registration.emailBlacklist.truncated', { limit: VISIBLE_LIMIT, total: formatCount(filtered.length) }) }}
           </p>
-          <p v-if="draft.length > maxEntries" class="mt-2 text-sm text-red-600 dark:text-red-400" data-testid="email-blacklist-too-many">
+          <p v-if="draft.length > maxEntries" class="email-blacklist__too-many" data-testid="email-blacklist-too-many">
             {{ t('admin.settings.registration.emailBlacklist.tooMany', { max: formatCount(maxEntries) }) }}
           </p>
         </section>
       </div>
 
       <template #footer>
-        <div class="flex justify-end gap-3">
+        <div class="email-blacklist__footer">
           <button type="button" class="btn btn-secondary" :disabled="saving" @click="closeEditor">
             {{ t('common.cancel') }}
           </button>
@@ -218,24 +215,24 @@
       :z-index="60"
       @close="closeDisableDialog"
     >
-      <div class="space-y-3">
-        <p class="text-sm text-gray-600 dark:text-gray-400">
+      <div class="email-blacklist__disable">
+        <p class="email-blacklist__hint">
           {{ t('admin.settings.registration.emailBlacklist.disableMessage', { count: formatCount(matchedUsers.length) }) }}
         </p>
         <ul
-          class="max-h-72 divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200 dark:divide-dark-700 dark:border-dark-600"
+          class="email-blacklist__users"
           data-testid="email-blacklist-matched-users"
         >
-          <li v-for="user in matchedUsers" :key="user.id" class="flex items-center justify-between gap-3 px-3 py-1.5 text-sm">
-            <span class="min-w-0 truncate font-mono text-gray-800 dark:text-gray-200" :title="user.email">{{ user.email }}</span>
-            <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400">
+          <li v-for="user in matchedUsers" :key="user.id" class="email-blacklist__row">
+            <span class="email-blacklist__email" :title="user.email">{{ user.email }}</span>
+            <span class="email-blacklist__user-meta">
               <template v-if="user.username">{{ user.username }} · </template>#{{ user.id }}
             </span>
           </li>
         </ul>
       </div>
       <template #footer>
-        <div class="flex justify-end gap-3">
+        <div class="email-blacklist__footer">
           <button type="button" class="btn btn-secondary" :disabled="disabling" @click="closeDisableDialog">
             {{ t('admin.settings.registration.emailBlacklist.disableLater') }}
           </button>
@@ -451,3 +448,262 @@ async function disableMatchedUsers() {
 
 onMounted(load)
 </script>
+
+<style scoped lang="scss">
+.email-blacklist {
+  border-top: 1px solid var(--color-border-subtle);
+  padding-top: 1rem;
+}
+
+.email-blacklist__header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  @media (min-width: 640px) {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+}
+
+.email-blacklist__info {
+  min-width: 0;
+  flex: 1;
+}
+
+.email-blacklist__title {
+  display: block;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.email-blacklist__hint {
+  margin: 0.25rem 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-tertiary);
+}
+
+.email-blacklist__summary {
+  margin: 0.5rem 0 0;
+  font-size: var(--font-size-sm);
+}
+
+.email-blacklist__muted {
+  color: var(--color-text-tertiary);
+}
+
+.email-blacklist__count {
+  color: var(--color-text-secondary);
+}
+
+.email-blacklist__error {
+  color: var(--color-text-danger);
+}
+
+.email-blacklist__retry {
+  margin-left: 0.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.email-blacklist__actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.email-blacklist__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.email-blacklist__label {
+  display: block;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+}
+
+.email-blacklist__textarea {
+  margin-top: 0.5rem;
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: var(--font-size-sm);
+}
+
+.email-blacklist__bulk-bar {
+  margin-top: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.email-blacklist__add-res {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-tertiary);
+}
+
+.email-blacklist__invalid {
+  margin: 0.5rem 0 0;
+  word-break: break-all;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-warning);
+}
+
+.email-blacklist__toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  @media (min-width: 640px) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.email-blacklist__pending {
+  margin-left: 0.5rem;
+  font-weight: var(--font-weight-normal);
+  color: var(--color-text-brand);
+}
+
+.email-blacklist__search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.email-blacklist__search-in {
+  width: 100%;
+  font-size: var(--font-size-sm);
+
+  @media (min-width: 640px) {
+    width: 16rem;
+  }
+}
+
+.email-blacklist__clear {
+  flex-shrink: 0;
+}
+
+.email-blacklist__list-box {
+  margin-top: 0.5rem;
+  max-height: 20rem;
+  overflow-y: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+}
+
+.email-blacklist__empty {
+  margin: 0;
+  padding: 1rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-tertiary);
+}
+
+.email-blacklist__list,
+.email-blacklist__users {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.email-blacklist__users {
+  max-height: 18rem;
+  overflow-y: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+}
+
+.email-blacklist__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.375rem 0.75rem;
+  border-top: 1px solid var(--color-border-subtle);
+
+  &:first-child {
+    border-top: 0;
+  }
+}
+
+.email-blacklist__email {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+}
+
+.email-blacklist__tag {
+  margin-left: 0.5rem;
+  padding: 0.125rem 0.375rem;
+  border-radius: var(--radius-xs);
+  background: var(--glass-tint-brand);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-brand);
+}
+
+.email-blacklist__remove {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-icon-muted);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--glass-tint-danger);
+    color: var(--color-text-danger);
+  }
+}
+
+.email-blacklist__note {
+  margin: 0.5rem 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.email-blacklist__too-many {
+  margin: 0.5rem 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-danger);
+}
+
+.email-blacklist__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.email-blacklist__disable {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.email-blacklist__user-meta {
+  flex-shrink: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+</style>

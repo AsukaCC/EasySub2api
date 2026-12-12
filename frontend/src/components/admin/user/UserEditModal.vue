@@ -259,7 +259,7 @@ const handleUpdateUser = async () => {
 }
 
 .user-edit-modal__rule-window {
-  color: var(--color-primary);
+  color: var(--color-text-brand);
   font-variant-numeric: tabular-nums;
 }
 

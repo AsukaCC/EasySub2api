@@ -30,16 +30,16 @@
         <dt>{{ t('admin.accounts.protection.observation') }}</dt><dd>{{ t('admin.accounts.protection.' + (runtime.observed ? 'observed' : 'unverified')) }}</dd>
         <dt>{{ t('admin.accounts.protection.concurrency') }}</dt><dd>{{ runtime.concurrency }}</dd>
       </dl>
-      <p v-if="runtime?.tls_reason" class="text-sm text-amber-600">{{ runtime.tls_reason }}</p>
+      <p v-if="runtime?.tls_reason" class="protection-panel__warn">{{ runtime.tls_reason }}</p>
     </template>
-    <p v-if="error" role="alert" class="text-sm text-red-600">{{ error }}</p>
+    <p v-if="error" role="alert" class="protection-panel__err">{{ error }}</p>
   </fieldset>
   <ConfirmDialog :show="confirm !== null" :title="t('admin.accounts.protection.title')"
     :message="t('admin.accounts.protection.' + (confirm === 'disable' ? 'disableConfirm' : 'applyConfirm'))"
     :danger="confirm === 'disable'" @cancel="confirm = null" @confirm="commit">
     <div v-if="preview" class="protection-preview">
       <p v-if="preview.reason">{{ preview.reason }}</p>
-      <p v-for="issue in preview.issues || []" :key="issue" class="text-amber-600">{{ issue }}</p>
+      <p v-for="issue in preview.issues || []" :key="issue" class="protection-panel__warn">{{ issue }}</p>
       <div v-for="change in preview.changes" :key="change.key">
         <strong>{{ change.key }}</strong>: {{ formatValue(change.from) }} → {{ formatValue(change.to) }}
       </div>
@@ -151,7 +151,9 @@ async function saveIntegrity(mode: string | number | boolean | null) {
 .protection-heading { justify-content: space-between; }
 .protection-controls { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin: 12px 0; }
 .protection-controls label { flex: 1 1 180px; min-width: 0; }
-.protection-runtime { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; margin-top: 12px; font-size: 13px; }
+.protection-runtime { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; margin-top: 12px; font-size: var(--font-size-xs); }
 .protection-runtime dd { margin: 0; overflow-wrap: anywhere; }
-.protection-preview { overflow-wrap: anywhere; font-size: 13px; }
+.protection-preview { overflow-wrap: anywhere; font-size: var(--font-size-xs); }
+.protection-panel__warn { margin: 0.375rem 0 0; font-size: var(--font-size-sm); color: var(--color-text-warning); }
+.protection-panel__err { margin: 0.375rem 0 0; font-size: var(--font-size-sm); color: var(--color-text-danger); }
 </style>

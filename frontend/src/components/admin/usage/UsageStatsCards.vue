@@ -169,7 +169,7 @@ const cacheDetailLabel = () => t('usage.cacheBreakdown')
 }
 .admin-usage-hint {
   margin: 0.2rem 0 0;
-  color: var(--text-muted, #8b98aa);
-  font-size: 0.7rem;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-2xs);
 }
 </style>

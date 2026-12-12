@@ -1884,7 +1884,7 @@ func normalizeOpenAIReasoningEffortForModel(raw, model string) string {
 	if strings.EqualFold(strings.TrimSpace(raw), "ultra") && (openai.IsGPT61SolModelSpelling(model) || isOpenAIGPT56Model(model)) {
 		return "ultra"
 	}
-	if strings.EqualFold(strings.TrimSpace(raw), "max") && (isOpenAIGPT56Model(model) || isOpenAIGPT6Model(model)) {
+	if strings.EqualFold(strings.TrimSpace(raw), "max") && !usesLegacyOpenAIMaxEffort(model) {
 		return "max"
 	}
 	return normalizeOpenAIReasoningEffort(raw)
@@ -1914,6 +1914,13 @@ func openAIRequestPatchObjectIsSmall(value ojson.Result) bool {
 }
 
 func validateGPT61RawEffort(body []byte, model string) error {
+	if openai.IsGPT63Astra(model) {
+		if path := activeCodexEffortPath(body); path != "" {
+			if err := openai.ValidateGPT61ReasoningEffort(model, gjson.GetBytes(body, path).String()); err != nil {
+				return err
+			}
+		}
+	}
 	if !openai.IsGPT62Or63ModelSpelling(model) && !openai.IsGPT61SolModelSpelling(model) && !openai.IsGPT61TerraModelSpelling(model) {
 		return nil
 	}

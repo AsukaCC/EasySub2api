@@ -437,7 +437,7 @@ describe('GrokModelDiagnosticsPanel', () => {
     await openDetails(wrapper)
     expect(wrapper.text()).toContain(LONG_ENDPOINT)
     expect(wrapper.text()).not.toContain(NOT_LISTED_ZH)
-    expect(wrapper.get('[data-testid="grok-diagnostics-endpoint"]').classes()).toContain('break-all')
+    expect(wrapper.get('[data-testid="grok-diagnostics-endpoint"]').classes()).toContain('grok-diag__mono')
   })
 
   it('shows the latest failure together with the previous successful catalog', async () => {
@@ -544,16 +544,13 @@ describe('GrokModelDiagnosticsPanel', () => {
       })
     }))
     const root = wrapper.get('[data-testid="grok-model-diagnostics"]')
-    expect(root.classes()).toEqual(expect.arrayContaining(['max-w-full', 'overflow-hidden', 'min-w-0']))
-    expect(root.classes().some(className => className.startsWith('dark:'))).toBe(true)
+    expect(root.classes()).toContain('grok-diag')
     await openDetails(wrapper)
-    expect(wrapper.get('[data-testid="grok-diagnostics-endpoint"]').classes()).toContain('break-all')
+    expect(wrapper.get('[data-testid="grok-diagnostics-endpoint"]').classes()).toContain('grok-diag__mono')
     const model = wrapper.get('[data-testid="grok-diagnostics-model"]')
-    expect(model.classes()).toEqual(expect.arrayContaining(['break-all', 'min-w-0', 'font-mono', 'text-xs']))
+    expect(model.classes()).toContain('grok-diag__mono')
     expect(model.text()).toContain(LONG_MODEL)
-    expect(wrapper.get('[data-testid="grok-diagnostics-details"]').find('ul').classes()).toEqual(
-      expect.arrayContaining(['max-h-48', 'overflow-y-auto'])
-    )
+    expect(wrapper.get('[data-testid="grok-diagnostics-details"]').find('ul').classes()).toContain('grok-diag__models')
   })
 
   it('summarizes only current gaps and opens full saved diagnostics on demand', async () => {
@@ -849,7 +846,7 @@ describe('GrokModelDiagnosticsPanel', () => {
     expect(text).not.toContain(NOT_LISTED_ZH)
     expect(text).not.toContain('当前目录中已发现')
     expect(wrapper.get('[data-testid="grok-diagnostics-endpoint"]').text()).toBe(LONG_ENDPOINT)
-    expect(wrapper.get('[data-testid="grok-diagnostics-endpoint"]').classes()).toContain('break-all')
+    expect(wrapper.get('[data-testid="grok-diagnostics-endpoint"]').classes()).toContain('grok-diag__mono')
   })
 
   it('labels an unknown catalog and still opens the saved model list', async () => {

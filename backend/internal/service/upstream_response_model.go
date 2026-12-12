@@ -21,6 +21,7 @@ const (
 // where a conflict flag makes billing fall back to the baseline model
 // (see responseModelBillingDeclaration).
 type upstreamResponseModelObserver struct {
+	tier     string
 	first    string
 	terminal string
 	conflict bool
@@ -57,8 +58,23 @@ func normalizeObservedUpstreamResponseModel(model string) string {
 }
 
 func (o *upstreamResponseModelObserver) ObserveOpenAI(payload []byte, eventType string) {
+	if o == nil {
+		return
+	}
+	if eventType == "" || isUpstreamResponseModelTerminalEvent(eventType) {
+		if tier := firstValidTrimmedGJSONModel(payload, "response.service_tier", "service_tier"); tier != "" {
+			o.tier = tier
+		}
+	}
 	model := firstValidTrimmedGJSONModel(payload, "response.model", "model")
 	o.Observe(model, isUpstreamResponseModelTerminalEvent(eventType))
+}
+
+func (o *upstreamResponseModelObserver) ServiceTier() string {
+	if o == nil {
+		return ""
+	}
+	return o.tier
 }
 
 func (o *upstreamResponseModelObserver) ObserveAnthropic(payload []byte) {

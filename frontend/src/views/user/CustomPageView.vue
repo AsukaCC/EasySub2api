@@ -651,8 +651,11 @@ onUnmounted(() => {
   border-radius: var(--radius-md);
 }
 .markdown-page-content table {
+  display: block;
   width: 100%;
+  max-width: 100%;
   margin: 1rem 0;
+  overflow-x: auto;
   border-collapse: collapse;
 }
 .markdown-page-content th {
@@ -708,5 +711,7 @@ onUnmounted(() => {
   font-family: inherit;
 }
 .copy-btn:hover { background: rgba(255, 255, 255, 0.25); }
-pre:hover .copy-btn { opacity: 1; }
+pre:hover .copy-btn,
+pre:focus-within .copy-btn,
+.copy-btn:focus-visible { opacity: 1; }
 </style>

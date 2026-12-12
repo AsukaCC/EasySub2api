@@ -125,7 +125,7 @@
 
     <!-- OpenAI OAuth accounts: single source from /usage API -->
     <template v-else-if="account.platform === 'openai' && account.type === 'oauth'">
-      <div v-if="error || usageInfo?.error_code === 'quota_refresh_failed'" role="alert" class="text-xs text-amber-700 dark:text-amber-300">
+      <div v-if="error || usageInfo?.error_code === 'quota_refresh_failed'" role="alert" class="usage-cell__warn">
         {{ t('admin.accounts.usageWindow.quotaRefreshFailedCached') }}
       </div>
       <div v-if="hasOpenAIUsageFallback" class="components-account-account-usage-cell__panel-6">
@@ -1168,3 +1168,10 @@ onUnmounted(() => {
   desktopViewportMediaQuery = null
 })
 </script>
+
+<style scoped lang="scss">
+.usage-cell__warn {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-warning);
+}
+</style>

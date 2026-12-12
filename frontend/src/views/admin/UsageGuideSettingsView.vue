@@ -105,7 +105,7 @@ onMounted(load)
 .usage-guide-editor__textarea { min-height: 560px; resize: vertical; font: 0.9rem/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .usage-guide-preview { min-height: 560px; max-height: 720px; overflow: auto; padding: 1rem 1.25rem; border: 1px solid var(--glass-border); border-radius: .5rem; background: var(--color-surface-muted); }
 .usage-guide-editor__footer { margin-top: 1rem; }
-.muted { color: var(--color-text-secondary); font-size: .85rem; }
-.is-invalid { color: var(--color-text-danger); font-size: .85rem; }
+.muted { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.is-invalid { color: var(--color-text-danger); font-size: var(--font-size-sm); }
 @media (max-width: 800px) { .usage-guide-settings-header { flex-direction: column; } .usage-guide-editor__grid { grid-template-columns: 1fr; } .usage-guide-editor__textarea, .usage-guide-preview { min-height: 360px; } .usage-guide-editor__footer { align-items: flex-start; flex-direction: column; } }
 </style>

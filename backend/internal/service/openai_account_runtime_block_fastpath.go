@@ -441,7 +441,15 @@ func (s *OpenAIGatewayService) isOpenAIAccountModelRuntimeBlocked(account *Accou
 		return false
 	}
 	canonicalModel := canonicalOpenAIAccountSchedulingModel(account, requestedModel)
-	return state.isBlocked(account.ID, openAIAccountModelTransientModel(canonicalModel), time.Now())
+	now := time.Now()
+	if state.isBlocked(account.ID, openAIAccountModelTransientModel(canonicalModel), now) {
+		return true
+	}
+	if !account.IsOpenAI() {
+		return false
+	}
+	upstream := resolveOpenAIAccountUpstreamModelForRequest(account, requestedModel, false)
+	return upstream != canonicalModel && state.isBlocked(account.ID, upstream, now)
 }
 
 func accountPersistedSchedulingCooldownActive(account *Account) bool {

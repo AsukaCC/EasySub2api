@@ -54,13 +54,13 @@ async function test() { if (!draft.value) return; busy.value = true; message.val
 onMounted(load)
 </script>
 <style scoped>
-.engine-settings { padding: 16px 0; border-bottom: 1px solid var(--border-color); }
-.engine-settings h3 { font-size: 14px; }
+.engine-settings { padding: 16px 0; border-bottom: 1px solid var(--color-border); }
+.engine-settings h3 { font-size: var(--font-size-sm); }
 .engine-settings__tabs, .engine-settings__actions { display: flex; gap: 8px; margin: 12px 0; }
 .engine-settings [aria-selected=true] { border-color: var(--color-primary); }
 .engine-settings__fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-.engine-settings label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+.engine-settings label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--font-size-xs); }
 .engine-settings .input,
 .engine-settings :deep(.app-select) { width: 100%; min-width: 0; }
-.engine-settings__thresholds { grid-column: 1 / -1; font-size: 12px; }
+.engine-settings__thresholds { grid-column: 1 / -1; font-size: var(--font-size-xs); }
 </style>

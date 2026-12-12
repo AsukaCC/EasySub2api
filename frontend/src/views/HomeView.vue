@@ -254,7 +254,7 @@
                   </div>
                   <div class="code-line line-4">
                     <span class="code-prompt">$</span>
-                    <span class="views-home-view__text-4"></span>
+                    <span class="cursor"></span>
                   </div>
                 </div>
               </div>

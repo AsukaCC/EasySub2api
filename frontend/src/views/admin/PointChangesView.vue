@@ -157,7 +157,7 @@ onBeforeUnmount(() => { requestVersion++ })
 .point-changes__identity small, .point-changes__source small { color: var(--color-text-secondary); }
 .point-changes__source { max-width: 280px; overflow-wrap: anywhere; white-space: normal; }
 .point-changes__number { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.point-changes__error, .is-negative { color: var(--color-danger); }
-.is-positive { color: var(--color-success); }
+.point-changes__error, .is-negative { color: var(--color-text-danger); }
+.is-positive { color: var(--color-text-success); }
 @media (max-width: 640px) { .point-changes__filters > * { flex: 1 1 100%; min-width: 0; } }
 </style>

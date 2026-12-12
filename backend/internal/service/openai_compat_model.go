@@ -8,7 +8,7 @@ import (
 )
 
 func NormalizeOpenAICompatRequestedModel(model string) string {
-	if base := openai.GPT62Or63BaseModel(model); base != "" {
+	if base := openai.GPT62Or63ForwardModel(model); base != "" {
 		return base
 	}
 	if openai.IsGPT61TerraModelSpelling(model) {

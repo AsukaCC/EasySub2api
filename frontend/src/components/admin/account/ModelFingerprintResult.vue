@@ -17,14 +17,21 @@
       {{ t(`admin.accounts.fingerprint.errors.${snapshot.error || 'upstream_failed'}`) }}
     </div>
     <template v-else-if="snapshot.result">
+      <div v-if="snapshot.result.decision === 'reject'" class="fingerprint-skipped" :title="rejectReason">
+        {{ t('admin.accounts.fingerprint.notAttributed') }}
+        <div v-if="!compact" class="fingerprint-reason">{{ rejectReason }}</div>
+      </div>
+      <div v-else-if="!compact && snapshot.result.accepted_model" class="fingerprint-verdict">
+        {{ t('admin.accounts.fingerprint.attributedModel', { model: snapshot.result.accepted_model }) }}
+      </div>
       <div v-if="!compact" class="fingerprint-bar" role="img" :aria-label="familyLabel" :title="familyLabel">
-        <span v-for="family in snapshot.result.families" :key="family.family"
-          :class="family.family === 'gpt' ? 'fingerprint-gpt' : 'fingerprint-claude'"
+        <span v-for="family in displayedFamilies" :key="family.family"
+          :class="familyColor(family.family)"
           :style="{ width: `${family.probability * 100}%` }" />
       </div>
       <div v-if="!compact" class="fingerprint-families">
-        <span v-for="family in snapshot.result.families" :key="family.family">
-          <i :class="family.family === 'gpt' ? 'fingerprint-gpt' : 'fingerprint-claude'" />
+        <span v-for="family in displayedFamilies" :key="family.family">
+          <i :class="familyColor(family.family)" />
           {{ family.display_name }} {{ percent(family.probability) }}
         </span>
       </div>
@@ -54,11 +61,31 @@ const props = defineProps<{ snapshot: ModelFingerprintSnapshot | null; compact?:
 const { t } = useI18n()
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`
 const visibleModels = computed(() => {
-  const models = props.snapshot?.result?.models || []
+  const result = props.snapshot?.result
+  const models = result?.models || []
   if (!props.compact) return models.slice(0, 3)
+  if (result?.decision === 'reject') return []
+  if (result?.accepted_model) return models.filter(item => item.model === result.accepted_model)
   return models.length ? [models.reduce((top, item) => item.probability > top.probability ? item : top)] : []
 })
-const familyLabel = computed(() => props.snapshot?.result?.families.map(f => `${f.display_name} ${percent(f.probability)}`).join(', ') || '')
+const displayedFamilies = computed(() => {
+  const result = props.snapshot?.result
+  const families = result?.families || []
+  if (result?.unknown_probability == null) return families
+  return [...families, { family: 'unknown', display_name: t('admin.accounts.fingerprint.unknown'), probability: result.unknown_probability }]
+})
+function familyColor(family: string) {
+  if (family === 'gpt') return 'fingerprint-gpt'
+  if (family === 'claude') return 'fingerprint-claude'
+  return 'fingerprint-unknown'
+}
+const familyLabel = computed(() => displayedFamilies.value.map(f => `${f.display_name} ${percent(f.probability)}`).join(', '))
+const rejectReason = computed(() => {
+  const reason = props.snapshot?.result?.reject_reason
+  return t(`admin.accounts.fingerprint.rejectReasons.${
+    reason === 'outside_library_or_incompatible' || reason === 'insufficient_margin_over_rival' || reason === 'below_absolute_probability_floor' ? reason : 'default'
+  }`)
+})
 </script>
 
 <style scoped>
@@ -73,6 +100,9 @@ const familyLabel = computed(() => props.snapshot?.result?.families.map(f => `${
 .fingerprint-bar { display: flex; height: 6px; overflow: hidden; border-radius: 3px; background: var(--color-surface-muted); }
 .fingerprint-gpt { background: #138a72; }
 .fingerprint-claude { background: #c46a38; }
+.fingerprint-unknown { background: var(--color-text-secondary); }
+.fingerprint-verdict { font-weight: 600; overflow-wrap: anywhere; }
+.fingerprint-reason { margin-top: 2px; font-size: var(--font-size-xs); }
 .fingerprint-families { display: flex; flex-wrap: wrap; gap: 16px; }
 .fingerprint-families span { display: inline-flex; align-items: center; gap: 5px; }
 .fingerprint-families i { width: 8px; height: 8px; border-radius: 2px; }

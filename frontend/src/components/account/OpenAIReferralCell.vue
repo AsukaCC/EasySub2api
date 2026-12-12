@@ -72,9 +72,9 @@ async function send() {
 }
 </script>
 <style scoped>
-.codex-capabilities { font-size: 11px; }
+.codex-capabilities { font-size: var(--font-size-2xs); }
 .codex-capabilities__row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.codex-capabilities__dialog { display: grid; gap: 12px; font-size: 13px; }
+.codex-capabilities__dialog { display: grid; gap: 12px; font-size: var(--font-size-sm); }
 .codex-capabilities__dialog label { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .codex-capabilities__dialog input[type=email] { width: 100%; min-width: 0; }
 </style>

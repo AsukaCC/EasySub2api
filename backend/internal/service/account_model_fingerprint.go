@@ -348,7 +348,7 @@ func (s *AccountTestService) runModelFingerprintContext(parent context.Context, 
 		snapshot.Error = "insufficient_samples"
 		return
 	}
-	result, err := modeltrace.Analyze(outputs)
+	result, err := modeltrace.Analyze(ctx, outputs)
 	if err != nil {
 		snapshot.Status = "failed"
 		snapshot.Error = "analysis_failed"

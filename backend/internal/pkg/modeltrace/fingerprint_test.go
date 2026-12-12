@@ -1,6 +1,7 @@
 package modeltrace
 
 import (
+	"context"
 	"encoding/json"
 	"math"
 	"os"
@@ -9,7 +10,7 @@ import (
 )
 
 // Golden probabilities were generated with the pinned upstream JavaScript scorer
-// against public GPT, Claude and mixed reference outputs, not the Go port.
+// with public reference outputs and a synthetic library-external sample.
 func TestUpstreamParity(t *testing.T) {
 	body, err := os.ReadFile("testdata/parity.json")
 	if err != nil {
@@ -18,7 +19,7 @@ func TestUpstreamParity(t *testing.T) {
 	var cases []struct {
 		Name     string
 		Outputs  []string
-		Expected []Attribution
+		Expected Result
 	}
 	if err := json.Unmarshal(body, &cases); err != nil {
 		t.Fatal(err)
@@ -29,26 +30,38 @@ func TestUpstreamParity(t *testing.T) {
 			for _, output := range tc.Outputs {
 				samples = append(samples, ParseNumbers(output))
 			}
-			result, err := Analyze(samples)
+			result, err := Analyze(t.Context(), samples)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(result.Models) != len(tc.Expected) {
+			want := tc.Expected
+			if result.Decision != want.Decision || result.AcceptedModel != want.AcceptedModel || result.RejectReason != want.RejectReason {
+				t.Errorf("got %q model=%q reason=%q, want %q model=%q reason=%q",
+					result.Decision, result.AcceptedModel, result.RejectReason, want.Decision, want.AcceptedModel, want.RejectReason)
+			}
+			if len(result.Models) != len(want.Models) || len(result.Families) != len(want.Families) {
 				t.Fatal("candidate count mismatch")
 			}
-			total := 0.0
+			if result.UnknownProbability == nil || want.UnknownProbability == nil || math.Abs(*result.UnknownProbability-*want.UnknownProbability) > 1e-10 {
+				t.Fatal("unknown probability differs from upstream")
+			}
+			total := *result.UnknownProbability
 			for i, got := range result.Models {
-				want := tc.Expected[i]
-				if got.Model != want.Model || math.Abs(got.Probability-want.Probability) > 1e-10 {
-					t.Errorf("got %+v, want %+v", got, want)
+				candidate := want.Models[i]
+				if got.Model != candidate.Model || got.Family != candidate.Family || math.Abs(got.Probability-candidate.Probability) > 1e-10 {
+					t.Errorf("got %+v, want %+v", got, candidate)
 				}
 				total += got.Probability
 			}
 			if math.Abs(total-1) > 1e-12 {
 				t.Fatal("probabilities do not sum to one")
 			}
-			familyTotal := 0.0
-			for _, family := range result.Families {
+			familyTotal := *result.UnknownProbability
+			for i, family := range result.Families {
+				expected := want.Families[i]
+				if family.Family != expected.Family || family.Name != expected.Name || math.Abs(family.Probability-expected.Probability) > 1e-10 {
+					t.Errorf("got %+v, want %+v", family, expected)
+				}
 				familyTotal += family.Probability
 			}
 			if math.Abs(familyTotal-1) > 1e-12 {
@@ -72,10 +85,10 @@ func TestParserAndValidation(t *testing.T) {
 			t.Errorf("%q: got %v want %v", tc.text, got, tc.want)
 		}
 	}
-	if _, err := Analyze([][]int{{1}, {2}, {3}}); err == nil {
+	if _, err := Analyze(context.Background(), [][]int{{1}, {2}, {3}}); err == nil {
 		t.Fatal("accepted insufficient numbers")
 	}
-	if _, err := Analyze(nil); err == nil {
+	if _, err := Analyze(context.Background(), nil); err == nil {
 		t.Fatal("accepted incomplete samples")
 	}
 	if MinimumNumbers(300) != 165 {
@@ -83,7 +96,7 @@ func TestParserAndValidation(t *testing.T) {
 	}
 	seen := map[int]bool{}
 	for _, challenge := range Challenges() {
-		if seen[challenge.Expected] || challenge.Expected < 292 || challenge.Expected > 332 {
+		if seen[challenge.Expected] || challenge.Expected < 308 || challenge.Expected > 342 {
 			t.Fatal("invalid challenge length")
 		}
 		seen[challenge.Expected] = true

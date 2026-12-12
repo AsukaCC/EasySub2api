@@ -1,28 +1,28 @@
 <template>
   <section
     v-if="activeOffers.length > 0"
-    class="dashboard-dynamic-rate-offer card"
+    class="dynamic-rate-offer card"
     :aria-label="t('dashboard.dynamicRateOffer.title')"
   >
-    <header class="dashboard-dynamic-rate-offer__header">
-      <Icon name="sparkles" size="sm" class="dashboard-dynamic-rate-offer__icon" />
-      <h2 class="dashboard-dynamic-rate-offer__title">{{ t('dashboard.dynamicRateOffer.title') }}</h2>
-      <span class="dashboard-dynamic-rate-offer__count">{{ t('dashboard.dynamicRateOffer.groups', { count: activeOffers.length }) }}</span>
+    <header class="dynamic-rate-offer__header">
+      <Icon name="sparkles" size="sm" class="dynamic-rate-offer__icon" />
+      <h2 class="dynamic-rate-offer__title">{{ t('dashboard.dynamicRateOffer.title') }}</h2>
+      <span class="dynamic-rate-offer__count">{{ t('dashboard.dynamicRateOffer.groups', { count: activeOffers.length }) }}</span>
     </header>
-    <ul class="dashboard-dynamic-rate-offer__list">
-      <li v-for="offer in activeOffers" :key="offer.group_id" class="dashboard-dynamic-rate-offer__item">
-        <strong class="dashboard-dynamic-rate-offer__group">{{ offer.group_name || offer.rule_name }}</strong>
-        <span class="dashboard-dynamic-rate-offer__discount" :title="t('dashboard.dynamicRateOffer.discountDetail', discountValues(offer))">
+    <ul class="dynamic-rate-offer__list">
+      <li v-for="offer in activeOffers" :key="offer.group_id" class="dynamic-rate-offer__item">
+        <strong class="dynamic-rate-offer__group">{{ offer.group_name || offer.rule_name }}</strong>
+        <span class="dynamic-rate-offer__discount" :title="t('dashboard.dynamicRateOffer.discountDetail', discountValues(offer))">
           {{ t('dashboard.dynamicRateOffer.discount', discountValues(offer)) }}
         </span>
-        <div class="dashboard-dynamic-rate-offer__participation">
+        <div class="dynamic-rate-offer__participation">
           <span
-            class="dashboard-dynamic-rate-offer__status"
-            :class="{ 'dashboard-dynamic-rate-offer__status--active': offer.status === 'participating' }"
+            class="dynamic-rate-offer__status"
+            :class="{ 'dynamic-rate-offer__status--active': offer.status === 'participating' }"
           >{{ t(`dashboard.dynamicRateOffer.status.${offer.status}`) }}</span>
           <span v-if="participationRequirement(offer)">{{ participationRequirement(offer) }}</span>
         </div>
-        <div class="dashboard-dynamic-rate-offer__expiry">
+        <div class="dynamic-rate-offer__expiry">
           <Icon name="clock" size="xs" />
           <span>{{ t('dashboard.dynamicRateOffer.endsAt') }}</span>
           <time :datetime="offer.end_at">{{ formatDateTimeToMinute(offer.end_at, locale) }}</time>
@@ -114,51 +114,51 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.dashboard-dynamic-rate-offer { overflow: hidden; }
-.dashboard-dynamic-rate-offer__header {
+.dynamic-rate-offer { overflow: hidden; }
+.dynamic-rate-offer__header {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   padding: 0.625rem 1rem;
   border-bottom: 1px solid var(--color-border-subtle);
 }
-.dashboard-dynamic-rate-offer__icon { flex: 0 0 auto; color: var(--color-text-success); }
-.dashboard-dynamic-rate-offer__title {
+.dynamic-rate-offer__icon { flex: 0 0 auto; color: var(--color-text-success); }
+.dynamic-rate-offer__title {
   margin: 0;
   color: var(--color-text-primary);
   font-size: var(--font-size-sm);
   font-weight: 650;
 }
-.dashboard-dynamic-rate-offer__count {
+.dynamic-rate-offer__count {
   margin-left: auto;
   color: var(--color-text-tertiary);
   font-size: var(--font-size-xs);
   white-space: nowrap;
 }
-.dashboard-dynamic-rate-offer__list { margin: 0; padding: 0; list-style: none; }
-.dashboard-dynamic-rate-offer__item {
+.dynamic-rate-offer__list { margin: 0; padding: 0; list-style: none; }
+.dynamic-rate-offer__item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 0.25rem 0.75rem;
   padding: 0.625rem 1rem;
 }
-.dashboard-dynamic-rate-offer__item + .dashboard-dynamic-rate-offer__item { border-top: 1px solid var(--color-border-subtle); }
-.dashboard-dynamic-rate-offer__group {
+.dynamic-rate-offer__item + .dynamic-rate-offer__item { border-top: 1px solid var(--color-border-subtle); }
+.dynamic-rate-offer__group {
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--color-text-primary);
   font-size: var(--font-size-sm);
   font-weight: 600;
 }
-.dashboard-dynamic-rate-offer__discount {
+.dynamic-rate-offer__discount {
   color: var(--color-text-success);
   font-size: var(--font-size-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.dashboard-dynamic-rate-offer__expiry {
+.dynamic-rate-offer__expiry {
   grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
@@ -167,7 +167,7 @@ onUnmounted(() => {
   color: var(--color-text-tertiary);
   font-size: var(--font-size-xs);
 }
-.dashboard-dynamic-rate-offer__participation {
+.dynamic-rate-offer__participation {
   grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
@@ -177,12 +177,12 @@ onUnmounted(() => {
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
 }
-.dashboard-dynamic-rate-offer__status {
+.dynamic-rate-offer__status {
   color: var(--color-text-warning);
   font-weight: 600;
 }
-.dashboard-dynamic-rate-offer__status--active { color: var(--color-text-success); }
-.dashboard-dynamic-rate-offer__expiry time {
+.dynamic-rate-offer__status--active { color: var(--color-text-success); }
+.dynamic-rate-offer__expiry time {
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }

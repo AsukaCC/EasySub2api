@@ -123,7 +123,7 @@ onBeforeUnmount(() => {
 </script>
 <style scoped>
 .priority-cell { display: inline-grid; grid-template-columns: 1.5rem 3.5rem 1.5rem; height: 1.875rem; border: 1px solid transparent; border-radius: 6px; color: var(--color-text-secondary); }
-.priority-cell:hover, .priority-cell:focus-within, .priority-cell--dirty { border-color: var(--color-border-default); background: var(--color-bg-secondary); }
+.priority-cell:hover, .priority-cell:focus-within, .priority-cell--dirty { border-color: var(--color-border); background: var(--color-surface-hover); }
 .priority-cell button, .priority-cell input { min-width: 0; width: 100%; padding: 0; display: flex; align-items: center; justify-content: center; gap: 2px; border: 0; background: transparent; color: inherit; font-size: var(--type-control-size); text-align: center; font-variant-numeric: tabular-nums; }
 .priority-cell button:disabled { opacity: 0.5; cursor: not-allowed; }
 .priority-cell--dirty { color: var(--color-text-brand); }

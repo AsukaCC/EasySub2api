@@ -25,7 +25,7 @@
         <div v-if="isTabVisible('security')" class="views-admin-settings-view__form">
           <AdminAccessKeysSettings />
           <details v-if="adminApiKeyExists" class="card">
-            <summary class="cursor-pointer px-6 py-4 font-medium">{{ t("adminAccessKeys.legacy") }}</summary>
+            <summary class="legacy-api-key__summary">{{ t("adminAccessKeys.legacy") }}</summary>
             <div
               class="views-admin-settings-view__panel-4"
             >
@@ -3649,11 +3649,11 @@
                 >
                   {{ t("admin.settings.defaults.defaultUserLevelRulesEmpty") }}
                 </p>
-                <div v-else class="settings-default-level-rules">
+                <div v-else class="default-level-rules">
                   <label
                     v-for="rule in levelRules"
                     :key="rule.id"
-                    class="settings-default-level-rules__item"
+                    class="default-level-rules__item"
                   >
                     <input
                       type="radio"
@@ -3663,7 +3663,7 @@
                       @change="form.default_user_level_rule_ids = [rule.id]"
                       :value="rule.id"
                     />
-                    <span class="settings-default-level-rules__content">
+                    <span class="default-level-rules__content">
                       <strong>{{ rule.name }}</strong>
                       <small>
                         {{ rule.window_days }}d ·
@@ -5626,7 +5626,7 @@
                     <div class="views-admin-settings-view__panel-101">
                       <svg
                         class="views-admin-settings-view__icon-7"
-                        :class="{ 'rotate-90': expandedProviders[pIdx] }"
+                        :class="{ 'is-rotated': expandedProviders[pIdx] }"
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"
@@ -13504,14 +13504,27 @@ watch(
   cursor: pointer;
 }
 
-.settings-default-level-rules {
+.legacy-api-key__summary {
+  padding: 1rem 1.5rem;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.is-rotated {
+  transform: rotate(90deg);
+}
+
+.default-level-rules {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
   gap: 0.5rem;
   margin-top: 0.5rem;
 }
 
-.settings-default-level-rules__item {
+.default-level-rules__item {
   display: flex;
   align-items: center;
   gap: 0.625rem;
@@ -13524,44 +13537,56 @@ watch(
   cursor: pointer;
 }
 
-.settings-default-level-rules__item:hover {
+.default-level-rules__item:hover {
   border-color: color-mix(in srgb, var(--theme-accent) 45%, var(--color-border));
   background: color-mix(in srgb, var(--theme-accent) 5%, transparent);
 }
 
-.settings-default-level-rules__item input {
+.default-level-rules__item input {
   flex: 0 0 auto;
   width: 1rem;
   height: 1rem;
   accent-color: var(--theme-accent);
 }
 
-.settings-default-level-rules__content {
+.default-level-rules__content {
   display: grid;
   min-width: 0;
   gap: 0.125rem;
 }
 
-.settings-default-level-rules__content strong,
-.settings-default-level-rules__content small {
+.default-level-rules__content strong,
+.default-level-rules__content small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.settings-default-level-rules__content strong {
+.default-level-rules__content strong {
   color: var(--color-text-primary);
   font-size: var(--font-size-sm);
 }
 
-.settings-default-level-rules__content small {
+.default-level-rules__content small {
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
 }
 
 /* ============ 系统设置 保存浮标 ============ */
 .settings-save-dock {
-  @apply sticky bottom-3 z-20 ml-auto flex w-fit items-center rounded-full border border-white/80 bg-white/90 p-1.5 backdrop-blur-xl;
+  position: sticky;
+  bottom: 0.75rem;
+  z-index: var(--z-sticky);
+  margin-left: auto;
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-layer-floating-bg);
+  padding: 0.375rem;
+  -webkit-backdrop-filter: blur(var(--glass-layer-floating-blur));
+  backdrop-filter: blur(var(--glass-layer-floating-blur));
   box-shadow:
     0 10px 26px rgb(15 23 42 / 0.12),
     0 1px 0 rgb(255 255 255 / 0.9) inset;

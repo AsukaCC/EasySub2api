@@ -91,9 +91,13 @@ func (s *OpenAIGatewayService) forwardAsRawChatCompletions(
 	reasoningEffort = ApplyThinkingEnabledFallback(reasoningEffort, body, billingModel)
 
 	// 3. Rewrite model in body (no protocol conversion)
-	upstreamBody := body
+	upstreamBody, astraErr := prepareAstraRequest(ctx, body, upstreamModel, nil)
+	if astraErr != nil {
+		writeAstraPolicyError(c, astraErr)
+		return nil, astraErr
+	}
 	if upstreamModel != originalModel {
-		upstreamBody = ReplaceModelInBody(body, upstreamModel)
+		upstreamBody = ReplaceModelInBody(upstreamBody, upstreamModel)
 	}
 	if normalizedBody, normalized := NormalizeGLMOpenAIReasoningEffort(upstreamBody, upstreamModel); normalized {
 		upstreamBody = normalizedBody
@@ -368,6 +372,7 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 			UpstreamModel:                 upstreamModel,
 			UpstreamResponseModel:         observedUpstreamResponseModel(c),
 			UpstreamResponseModelConflict: observedUpstreamResponseModelConflict(c),
+			UpstreamResponseServiceTier:   upstreamResponseModelObserverFromContext(c).ServiceTier(),
 			ReasoningEffort:               reasoningEffort,
 			ServiceTier:                   serviceTier,
 			Stream:                        true,
@@ -530,6 +535,7 @@ func (s *OpenAIGatewayService) bufferRawChatCompletions(
 		UpstreamModel:                 upstreamModel,
 		UpstreamResponseModel:         observedUpstreamResponseModel(c),
 		UpstreamResponseModelConflict: observedUpstreamResponseModelConflict(c),
+		UpstreamResponseServiceTier:   upstreamResponseModelObserverFromContext(c).ServiceTier(),
 		ReasoningEffort:               reasoningEffort,
 		ServiceTier:                   serviceTier,
 		Stream:                        false,

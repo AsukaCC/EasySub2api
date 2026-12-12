@@ -26,27 +26,61 @@ const testId = (tier: OpenAIImageSizeTier) => `${props.testIdPrefix ?? 'openai-i
 </script>
 
 <template>
-  <div>
-    <label v-if="!hideLabel" class="input-label mb-2 block">{{ t('admin.accounts.openai.imageSizeTiers') }}</label>
-    <div class="grid grid-cols-3 gap-2">
+  <div class="img-size-tiers">
+    <label v-if="!hideLabel" class="input-label">{{ t('admin.accounts.openai.imageSizeTiers') }}</label>
+    <div class="img-size-tiers__grid">
       <label
         v-for="tier in OPENAI_IMAGE_SIZE_TIERS"
         :key="tier"
-        class="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm dark:border-dark-600"
-        :class="disabled ? 'cursor-not-allowed' : 'cursor-pointer'"
+        class="img-size-tiers__item"
+        :class="{ 'img-size-tiers__item--off': disabled }"
         :title="isLastSelected(tier) ? t('admin.accounts.openai.imageSizeTiersAtLeastOne') : undefined"
       >
         <input
           type="checkbox"
-          class="rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-500"
+          class="img-size-tiers__check"
           :data-testid="testId(tier)"
           :checked="model.includes(tier)"
           :disabled="disabled"
           @change="toggleTier(tier, $event)"
         />
-        <span class="text-gray-700 dark:text-gray-200">{{ tier }}</span>
+        <span class="img-size-tiers__label">{{ tier }}</span>
       </label>
     </div>
     <p class="input-hint">{{ t('admin.accounts.openai.imageSizeTiersDesc') }}</p>
   </div>
 </template>
+
+<style scoped lang="scss">
+.img-size-tiers__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.img-size-tiers__item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.img-size-tiers__item--off {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.img-size-tiers__check {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--theme-accent);
+}
+
+.img-size-tiers__label {
+  color: var(--color-text-secondary);
+}
+</style>

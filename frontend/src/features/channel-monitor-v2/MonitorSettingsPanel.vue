@@ -42,7 +42,7 @@
           <div class="features-channel-monitor-v2-monitor-settings-panel__panel-6 tabs" role="group" :aria-label="t('channelMonitorV2.settings.refreshAria')">
             <button
               type="button"
-              class="features-channel-monitor-v2-monitor-settings-panel__action"
+              class="tab"
               :class="draft.refresh_interval_seconds === 60 ? 'tab-active' : ''"
               @click="draft.refresh_interval_seconds = 60"
             >
@@ -50,7 +50,7 @@
             </button>
             <button
               type="button"
-              class="features-channel-monitor-v2-monitor-settings-panel__action"
+              class="tab"
               :class="draft.refresh_interval_seconds === 300 ? 'tab-active' : ''"
               @click="draft.refresh_interval_seconds = 300"
             >

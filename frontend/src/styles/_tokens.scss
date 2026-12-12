@@ -40,6 +40,7 @@
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* 语义排版角色：组件应优先使用角色，而不是直接写数值字号。 */
   --type-micro-size: var(--font-size-3xs);

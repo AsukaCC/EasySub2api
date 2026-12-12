@@ -570,7 +570,7 @@ onBeforeUnmount(() => {
   width: .62rem;
   text-align: center;
   white-space: nowrap;
-  font-size: .58rem;
+  font-size: var(--font-size-3xs);
 }
 
 .channel-status-compact__card {
@@ -903,7 +903,7 @@ onBeforeUnmount(() => {
 
   .channel-status-compact__day-labels span {
     width: .5rem;
-    font-size: .52rem;
+    font-size: var(--font-size-3xs);
   }
 
   .channel-status-compact__cell {

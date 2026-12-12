@@ -295,10 +295,6 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	if forwardingModel != "" {
 		billingModels = usageBillingModelCandidates(forwardingModel)
 	}
-	serviceTier := ""
-	if result.ServiceTier != nil {
-		serviceTier = strings.TrimSpace(*result.ServiceTier)
-	}
 	billingAccount := account
 	if account.IsShadow() {
 		billingAccount, err = resolveCredentialAccount(ctx, s.accountRepo, account)
@@ -306,6 +302,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 			return err
 		}
 	}
+	serviceTier := ApplyOpenAIServiceTierBillingResolution(billingAccount, result).Billing
 	longContextBillingGate := openAILongContextBillingGate(billingAccount)
 	if openAISubscriptionLongContextExempt(billingAccount, result) {
 		disabled := false
@@ -644,7 +641,7 @@ func openAISubscriptionLongContextExempt(account *Account, result *OpenAIForward
 	if model == "" {
 		model = result.Model
 	}
-	return openai.IsGPT61SolModelSpelling(model) || openai.IsGPT61TerraModelSpelling(model)
+	return openai.IsGPT62Or63ModelSpelling(model) || openai.IsGPT61SolModelSpelling(model) || openai.IsGPT61TerraModelSpelling(model)
 }
 
 func openAILongContextBillingGate(account *Account) *bool {
@@ -1256,7 +1253,9 @@ func (s *OpenAIGatewayService) updateCodexUsageSnapshot(ctx context.Context, acc
 	go func() {
 		updateCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		_ = s.accountRepo.UpdateExtra(updateCtx, accountID, updates)
+		if err := s.accountRepo.UpdateExtra(updateCtx, accountID, updates); err == nil && s.autoResetQuota != nil {
+			s.checkOpenAIAutoReset(accountID, updates)
+		}
 	}()
 }
 

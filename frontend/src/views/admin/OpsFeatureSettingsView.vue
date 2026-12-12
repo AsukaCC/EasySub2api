@@ -133,7 +133,7 @@ onMounted(load)
 .ops-feature-settings__row p { margin: .35rem 0 0; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 .ops-feature-settings__field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; padding: 1.25rem 0; }
 .ops-feature-settings__field-grid label { display: grid; gap: .5rem; font-size: var(--font-size-sm); font-weight: 600; }
-.ops-feature-settings__actions { display: flex; justify-content: space-between; gap: .75rem; }
+.ops-feature-settings__actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; }
 .ops-feature-settings__loading { min-height: 18rem; display: grid; place-items: center; color: var(--color-text-secondary); }
 @media (max-width: 700px) { .ops-feature-settings__header { flex-direction: column; } .ops-feature-settings__field-grid { grid-template-columns: 1fr; } }
 </style>

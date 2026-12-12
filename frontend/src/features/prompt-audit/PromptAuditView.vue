@@ -30,7 +30,7 @@
               :key="tab.id"
               type="button"
               role="tab"
-              class="features-prompt-audit-prompt-audit-view__action-2"
+              class="tab"
               :class="{ 'tab-active': activeTab === tab.id }"
               :aria-selected="activeTab === tab.id"
               :data-test="`tab-${tab.id}`"
@@ -210,7 +210,7 @@ const SaveToggle = defineComponent({
   props: { label: { type: String, required: true }, modelValue: { type: Boolean, required: true }, disabled: { type: Boolean, default: false } },
   emits: ['update:modelValue'],
   setup(props, { emit, attrs }) {
-    return () => h('label', { class: ['features-prompt-audit-prompt-audit-view__state', props.disabled ? 'features-prompt-audit-prompt-audit-view__state-2' : 'cursor-pointer'] }, [
+    return () => h('label', { class: ['features-prompt-audit-prompt-audit-view__state', props.disabled ? 'features-prompt-audit-prompt-audit-view__state-2' : 'pa-toggle--interactive'] }, [
       h('button', {
         ...attrs,
         type: 'button',
@@ -221,7 +221,7 @@ const SaveToggle = defineComponent({
         class: [
           'features-prompt-audit-prompt-audit-view__state-3',
           props.modelValue ? 'toggle-track--on' : 'features-prompt-audit-prompt-audit-view__state-4',
-          props.disabled ? 'cursor-not-allowed' : 'cursor-pointer',
+          props.disabled ? 'pa-toggle--disabled' : 'pa-toggle--interactive',
         ],
         onClick: (event: MouseEvent) => {
           event.preventDefault()
@@ -435,3 +435,13 @@ function formatDate(value: string): string {
 
 onMounted(loadInitial)
 </script>
+
+<style scoped lang="scss">
+:deep(.pa-toggle--interactive) {
+  cursor: pointer;
+}
+
+:deep(.pa-toggle--disabled) {
+  cursor: not-allowed;
+}
+</style>

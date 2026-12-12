@@ -7,21 +7,21 @@
     :show-close-button="!submitting"
     @close="close"
   >
-    <form id="bulk-edit-keys-form" class="space-y-5" @submit.prevent="submit">
-      <div class="space-y-1 text-sm">
-        <p class="font-medium text-gray-900 dark:text-white">
+    <form id="bulk-edit-keys-form" class="bulk-keys__form" @submit.prevent="submit">
+      <div class="bulk-keys__intro">
+        <p class="bulk-keys__count">
           {{ t('keys.bulkEdit.selectedCount', { count: pendingKeys.length }) }}
         </p>
-        <p class="text-gray-500 dark:text-gray-400">{{ t('keys.bulkEdit.hint') }}</p>
+        <p class="bulk-keys__hint">{{ t('keys.bulkEdit.hint') }}</p>
       </div>
 
-      <fieldset :disabled="submitting" class="space-y-5">
-        <div class="space-y-2">
-          <label class="flex items-center gap-2 text-sm font-medium">
+      <fieldset :disabled="submitting" class="bulk-keys__fieldset">
+        <div class="bulk-keys__group">
+          <label class="bulk-keys__check bulk-keys__check--label">
             <input
               v-model="enabled.group_id"
               type="checkbox"
-              class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+              class="bulk-keys__checkbox"
               data-test="enable-group"
             />
             {{ t('keys.groupLabel') }}
@@ -38,12 +38,12 @@
           />
         </div>
 
-        <div class="space-y-2">
-          <label class="flex items-center gap-2 text-sm font-medium">
+        <div class="bulk-keys__group">
+          <label class="bulk-keys__check bulk-keys__check--label">
             <input
               v-model="enabled.status"
               type="checkbox"
-              class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+              class="bulk-keys__checkbox"
               data-test="enable-status"
             />
             {{ t('keys.statusLabel') }}
@@ -58,12 +58,12 @@
           />
         </div>
 
-        <div v-for="field in limitFields" :key="field.key" class="space-y-2">
-          <label class="flex items-center gap-2 text-sm font-medium">
+        <div v-for="field in limitFields" :key="field.key" class="bulk-keys__group">
+          <label class="bulk-keys__check bulk-keys__check--label">
             <input
               v-model="enabled[field.key]"
               type="checkbox"
-              class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+              class="bulk-keys__checkbox"
               :data-test="`enable-${field.key}`"
             />
             {{ t(field.label) }}
@@ -83,22 +83,22 @@
           </div>
         </div>
 
-        <div class="space-y-2">
-          <label class="flex items-center gap-2 text-sm font-medium">
+        <div class="bulk-keys__group">
+          <label class="bulk-keys__check bulk-keys__check--label">
             <input
               v-model="enabled.expires_at"
               type="checkbox"
-              class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+              class="bulk-keys__checkbox"
               data-test="enable-expiration"
             />
             {{ t('keys.expiration') }}
           </label>
-          <div v-if="enabled.expires_at" class="space-y-2">
-            <label class="flex items-center gap-2 text-sm">
+          <div v-if="enabled.expires_at" class="bulk-keys__group">
+            <label class="bulk-keys__check">
               <input
                 v-model="neverExpires"
                 type="checkbox"
-                class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                class="bulk-keys__checkbox"
                 data-test="never-expires"
               />
               {{ t('keys.noExpiration') }}
@@ -115,12 +115,12 @@
           </div>
         </div>
 
-        <div v-for="field in ipFields" :key="field.key" class="space-y-2">
-          <label class="flex items-center gap-2 text-sm font-medium">
+        <div v-for="field in ipFields" :key="field.key" class="bulk-keys__group">
+          <label class="bulk-keys__check bulk-keys__check--label">
             <input
               v-model="enabled[field.key]"
               type="checkbox"
-              class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+              class="bulk-keys__checkbox"
               :data-test="`enable-${field.key}`"
             />
             {{ t(field.label) }}
@@ -129,7 +129,7 @@
             <textarea
               v-model="ipLists[field.key]"
               rows="3"
-              class="input font-mono text-sm"
+              class="input bulk-keys__mono"
               :aria-label="t(field.label)"
               :data-test="`${field.key}-input`"
             />
@@ -138,13 +138,13 @@
         </div>
       </fieldset>
 
-      <p v-if="validationError" role="alert" class="text-sm text-red-600 dark:text-red-400">
+      <p v-if="validationError" role="alert" class="bulk-keys__error">
         {{ validationError }}
       </p>
-      <div v-if="failures.length" role="alert" class="space-y-2 text-sm text-red-600 dark:text-red-400">
+      <div v-if="failures.length" role="alert" class="bulk-keys__failures">
         <p>{{ t('keys.bulkEdit.failureHint') }}</p>
-        <ul class="max-h-40 space-y-1 overflow-y-auto">
-          <li v-for="failure in failures" :key="failure.id" class="break-words">
+        <ul class="bulk-keys__fail-list">
+          <li v-for="failure in failures" :key="failure.id" class="bulk-keys__fail-item">
             #{{ failure.id }} {{ failure.name }}: {{ failure.message }}
           </li>
         </ul>
@@ -340,3 +340,98 @@ const submit = async () => {
   }
 }
 </script>
+
+<style scoped lang="scss">
+.bulk-keys__form,
+.bulk-keys__fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.bulk-keys__fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.bulk-keys__intro {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: var(--font-size-sm);
+}
+
+.bulk-keys__count {
+  margin: 0;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.bulk-keys__hint {
+  margin: 0;
+  color: var(--color-text-tertiary);
+}
+
+.bulk-keys__group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.bulk-keys__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.bulk-keys__check--label {
+  font-weight: var(--font-weight-medium);
+}
+
+.bulk-keys__checkbox {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--theme-accent);
+}
+
+.bulk-keys__mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: var(--font-size-sm);
+}
+
+.bulk-keys__error,
+.bulk-keys__failures {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-danger);
+}
+
+.bulk-keys__failures {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  p {
+    margin: 0;
+  }
+}
+
+.bulk-keys__fail-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 10rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.bulk-keys__fail-item {
+  word-break: break-word;
+}
+</style>

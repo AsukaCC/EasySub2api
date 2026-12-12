@@ -7,25 +7,25 @@
     :show-close-button="canClose"
     @close="handleClose"
   >
-    <form id="bulk-subscription-action-form" class="space-y-4" novalidate @submit.prevent="submit">
+    <form id="bulk-subscription-action-form" class="bulk-sub__form" novalidate @submit.prevent="submit">
       <div>
-        <p class="mb-2 text-sm font-medium text-gray-900 dark:text-gray-100">
+        <p class="bulk-sub__heading">
           {{ t('admin.subscriptions.bulk.confirmTargets', { count: targets.length }) }}
         </p>
-        <ul class="max-h-48 divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200 dark:divide-dark-700 dark:border-dark-600">
-          <li v-for="subscription in targets" :key="subscription.id" class="px-3 py-2 text-sm">
-            <div class="break-all text-gray-900 dark:text-gray-100">
+        <ul class="bulk-sub__targets">
+          <li v-for="subscription in targets" :key="subscription.id" class="bulk-sub__target">
+            <div class="bulk-sub__email">
               {{ subscription.email || '#' + subscription.id }}
             </div>
-            <div class="break-words text-xs text-gray-500 dark:text-gray-400">
+            <div class="bulk-sub__meta">
               {{ subscription.group || t('admin.subscriptions.bulk.groupFallback', { id: subscription.groupId }) }}
-              <span v-if="subscription.email" class="ml-2">#{{ subscription.id }}</span>
+              <span v-if="subscription.email" class="bulk-sub__id">#{{ subscription.id }}</span>
             </div>
           </li>
         </ul>
       </div>
 
-      <fieldset :disabled="parametersLocked" class="space-y-3 disabled:opacity-70">
+      <fieldset :disabled="parametersLocked" class="bulk-sub__fieldset">
         <div v-if="currentAction === 'extend'">
           <label for="bulk-subscription-days" class="input-label">
             {{ t('admin.subscriptions.form.adjustDays') }}
@@ -40,60 +40,60 @@
             class="input"
             :placeholder="t('admin.subscriptions.adjustDaysPlaceholder')"
           />
-          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          <p class="bulk-sub__hint">
             {{ t('admin.subscriptions.bulk.extendHint') }}
           </p>
         </div>
 
         <template v-else-if="currentAction === 'reset_quota'">
-          <legend class="text-sm font-medium text-gray-700 dark:text-gray-200">
+          <legend class="bulk-sub__legend">
             {{ t('admin.subscriptions.bulk.resetWindows') }}
           </legend>
-          <div class="flex flex-wrap gap-5">
-            <label v-for="window in quotaWindows" :key="window" class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+          <div class="bulk-sub__windows">
+            <label v-for="window in quotaWindows" :key="window" class="bulk-sub__check">
               <input
                 v-model="windows[window]"
                 :name="window"
                 type="checkbox"
-                class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                class="bulk-sub__checkbox"
               />
               {{ t('admin.subscriptions.' + window) }}
             </label>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400">
+          <p class="bulk-sub__hint">
             {{ t('admin.subscriptions.bulk.resetHint') }}
           </p>
         </template>
 
-        <p v-else class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+        <p v-else class="bulk-sub__warn">
           {{ t('admin.subscriptions.bulk.' + currentAction + 'Hint') }}
         </p>
       </fieldset>
 
-      <p v-if="validationError && !parametersLocked" role="alert" class="text-sm text-red-600 dark:text-red-400">
+      <p v-if="validationError && !parametersLocked" role="alert" class="bulk-sub__error">
         {{ validationError }}
       </p>
 
-      <div v-if="requestError" role="alert" class="space-y-2 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">
+      <div v-if="requestError" role="alert" class="bulk-sub__alert">
         <p>{{ requestError }}</p>
         <p v-if="pendingOperation">{{ t('admin.subscriptions.bulk.retryHint') }}</p>
       </div>
 
-      <div v-if="result" aria-live="polite" class="space-y-3">
-        <p class="rounded-lg bg-gray-50 p-3 text-sm font-medium text-gray-900 dark:bg-dark-700 dark:text-gray-100">
+      <div v-if="result" aria-live="polite" class="bulk-sub__result">
+        <p class="bulk-sub__summary">
           {{ t('admin.subscriptions.bulk.result', { success: result.success_count, failed: result.failed_count }) }}
         </p>
-        <ul v-if="failedResults.length" class="max-h-48 space-y-2 overflow-y-auto">
-          <li v-for="item in failedResults" :key="item.subscription_id" class="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">
-            <p class="break-all font-medium">{{ failedTargetLabel(item.subscription_id) }}</p>
-            <p class="mt-1 break-words">{{ item.error || t('admin.subscriptions.bulk.itemFailed') }}</p>
+        <ul v-if="failedResults.length" class="bulk-sub__failures">
+          <li v-for="item in failedResults" :key="item.subscription_id" class="bulk-sub__alert">
+            <p class="bulk-sub__fail-label">{{ failedTargetLabel(item.subscription_id) }}</p>
+            <p class="bulk-sub__fail-msg">{{ item.error || t('admin.subscriptions.bulk.itemFailed') }}</p>
           </li>
         </ul>
       </div>
     </form>
 
     <template #footer>
-      <div class="flex justify-end gap-3">
+      <div class="bulk-sub__footer">
         <button type="button" class="btn btn-secondary" :disabled="!canClose" @click="handleClose">
           {{ result ? t('common.close') : t('common.cancel') }}
         </button>
@@ -218,3 +218,175 @@ async function submit() {
   }
 }
 </script>
+
+<style scoped lang="scss">
+.bulk-sub__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.bulk-sub__heading {
+  margin: 0 0 0.5rem;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.bulk-sub__targets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 12rem;
+  overflow-y: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+}
+
+.bulk-sub__target {
+  padding: 0.5rem 0.75rem;
+  font-size: var(--font-size-sm);
+  border-top: 1px solid var(--color-border-subtle);
+
+  &:first-child {
+    border-top: 0;
+  }
+}
+
+.bulk-sub__email {
+  word-break: break-all;
+  color: var(--color-text-primary);
+}
+
+.bulk-sub__meta {
+  word-break: break-word;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.bulk-sub__id {
+  margin-left: 0.5rem;
+}
+
+.bulk-sub__fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  &:disabled {
+    opacity: 0.7;
+  }
+}
+
+.bulk-sub__legend {
+  padding: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+}
+
+.bulk-sub__windows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+}
+
+.bulk-sub__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.bulk-sub__checkbox {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--theme-accent);
+}
+
+.bulk-sub__hint {
+  margin: 0.25rem 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.bulk-sub__warn {
+  margin: 0;
+  padding: 0.75rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-warning-border);
+  background: var(--glass-tint-warning);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-warning);
+}
+
+.bulk-sub__error {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-danger);
+}
+
+.bulk-sub__alert {
+  padding: 0.75rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-danger-border);
+  background: var(--glass-tint-danger);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-danger);
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+
+  p {
+    margin: 0;
+  }
+}
+
+.bulk-sub__result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.bulk-sub__summary {
+  margin: 0;
+  padding: 0.75rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--glass-bg-subtle);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.bulk-sub__failures {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 12rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.bulk-sub__fail-label {
+  word-break: break-all;
+  font-weight: var(--font-weight-medium);
+}
+
+.bulk-sub__fail-msg {
+  word-break: break-word;
+}
+
+.bulk-sub__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+</style>

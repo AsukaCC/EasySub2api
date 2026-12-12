@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/AsukaCC/EasySub2api/internal/domain"
+	"github.com/AsukaCC/EasySub2api/internal/pkg/openai"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
 )
@@ -484,7 +485,11 @@ func ApplyOpenAIReasoningEffortPolicyForModel(body []byte, maxEffort string, map
 	}
 	result := body
 	changed := false
-	for _, path := range []string{"reasoning.effort", "reasoning_effort"} {
+	paths := []string{"reasoning.effort", "reasoning_effort", "output_config.effort"}
+	if path := activeCodexEffortPath(body); path != "" {
+		paths = append(paths, path)
+	}
+	for _, path := range paths {
 		field := gjson.GetBytes(result, path)
 		if !field.Exists() || field.Type != gjson.String {
 			continue
@@ -495,7 +500,12 @@ func ApplyOpenAIReasoningEffortPolicyForModel(body []byte, maxEffort string, map
 		}
 
 		effective, _ := mapReasoningEffort(original, mappings, requestModel)
-		if currentRank, recognized := reasoningEffortRank(effective); recognized {
+		if hasMax && openai.IsGPT63Astra(requestModel) && isPersistentEffort(effective) {
+			if deny {
+				return body, false, &ReasoningEffortOverLimitError{Requested: effective, Max: canonicalMax}
+			}
+			effective = canonicalMax
+		} else if currentRank, recognized := reasoningEffortRank(effective); recognized {
 			effective = NormalizeMaxReasoningEffort(effective)
 			if hasMax && currentRank > maxRank {
 				if deny {
@@ -515,7 +525,51 @@ func ApplyOpenAIReasoningEffortPolicyForModel(body []byte, maxEffort string, map
 		result = updated
 		changed = true
 	}
+	const persistent = "reasoning.experimental.persistent"
+	if hasMax && openai.IsGPT63Astra(requestModel) && gjson.GetBytes(result, persistent).IsObject() {
+		if deny {
+			return body, false, &ReasoningEffortOverLimitError{Requested: "persistent", Max: canonicalMax}
+		}
+		updated, err := sjson.DeleteBytes(result, persistent)
+		if err != nil {
+			return body, false, err
+		}
+		if len(gjson.GetBytes(updated, "reasoning.experimental").Map()) == 0 {
+			updated, err = sjson.DeleteBytes(updated, "reasoning.experimental")
+			if err != nil {
+				return body, false, err
+			}
+		}
+		result, err = sjson.SetBytes(updated, "reasoning.effort", canonicalMax)
+		if err != nil {
+			return body, false, err
+		}
+		changed = true
+	}
 	return result, changed, nil
+}
+
+func isPersistentEffort(value string) bool {
+	return strings.EqualFold(value, "disabled") || strings.EqualFold(value, "persistent")
+}
+
+// Codex appends updates to history. Only the latest recognized effort is active.
+func activeCodexEffortPath(body []byte) string {
+	input := gjson.GetBytes(body, "input")
+	if !input.IsArray() {
+		return ""
+	}
+	items := input.Array()
+	for i := len(items) - 1; i >= 0; i-- {
+		if items[i].Get("type").String() != "configuration_update" {
+			continue
+		}
+		effort := strings.TrimSpace(items[i].Get("reasoning.effort").String())
+		if normalizeReasoningEffortMappingSource(effort) != "" || isPersistentEffort(effort) {
+			return fmt.Sprintf("input.%d.reasoning.effort", i)
+		}
+	}
+	return ""
 }
 
 // ApplyAccountModelReasoningEffort forces the configured account-level effort

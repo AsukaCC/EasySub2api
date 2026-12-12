@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/AsukaCC/EasySub2api/internal/pkg/openai"
@@ -69,7 +70,7 @@ func accountCodexToolCapabilities(account *Account, modelID string) map[string]j
 	parsed, err := url.Parse(baseURL)
 	official := err == nil && (strings.EqualFold(parsed.Hostname(), "api.openai.com") ||
 		(account.IsOpenAIOAuth() && strings.EqualFold(parsed.Hostname(), "chatgpt.com")))
-	if account.IsOpenAI() && isOpenAIGPT6AstraModel(modelID) && official {
+	if account.IsOpenAI() && (isOpenAIGPT6AstraModel(modelID) || openai.IsGPT63Astra(modelID)) && official {
 		defaults := map[string]json.RawMessage{
 			"supports_search_tool":  json.RawMessage("true"),
 			"apply_patch_tool_type": json.RawMessage(`"freeform"`),
@@ -91,7 +92,7 @@ func accountCodexToolCapabilities(account *Account, modelID string) map[string]j
 			}
 		}
 		target := modelID
-		if isOpenAIGPT6AstraModel(target) {
+		if isOpenAIGPT6AstraModel(target) || openai.IsGPT63Astra(target) {
 			target = "gpt-6-astra"
 		} else if normalizeKnownOpenAICodexModel(target) == "gpt-6.1-sol" {
 			target = "gpt-6.1-sol"
@@ -152,6 +153,7 @@ func groupCodexModelMetadata(
 	publicAlias := upstreamModel != modelID
 	candidates := make([]UpstreamModelMetadata, 0)
 	missingMetadata := false
+	disableAstraAudio := false
 	for i := range accounts {
 		account := &accounts[i]
 		if account.Platform != platform {
@@ -173,6 +175,9 @@ func groupCodexModelMetadata(
 			publicAlias = true
 		}
 		metadata, ok := account.GetUpstreamModelMetadata(lookupModel)
+		if openai.IsGPT63Astra(lookupModel) && !account.IsOpenAIOAuthLike() && !isOfficialOpenAIModelsBaseURL(account.GetOpenAIBaseURL()) && !slices.Contains(normalizeCodexInputModalities(metadata.InputModalities), "audio") {
+			disableAstraAudio = true
+		}
 		if !ok {
 			if explicitTargetsConflict {
 				return codexModelMetadataOverride{
@@ -194,6 +199,7 @@ func groupCodexModelMetadata(
 			CodexToolCapabilities: metadata.CodexToolCapabilities,
 		}}
 	}
+	metadata.disableAstraAudio = disableAstraAudio
 	if publicAlias {
 		metadata.DisplayName = modelID
 		metadata.Description = configuredCodexCustomDescription
@@ -441,15 +447,31 @@ func applyUpstreamModelMetadataToCodexDescriptor(descriptor *configuredCodexMode
 	}
 }
 
-// enforceGPT6AstraCodexDescriptor keeps Astra's fixed public contract intact
-// after account-scoped metadata has been merged into a routed manifest. Some
-// upstream /models responses expose generic or stale reasoning capabilities;
-// those values must not make `none` or `ultra` appear for Astra.
+var astra63Descriptor = func() configuredCodexModelDescriptor {
+	var d configuredCodexModelDescriptor
+	if err := json.Unmarshal(openai.CodexGPT63AstraMetadata, &d); err != nil {
+		panic(err)
+	}
+	d.officialMetadata = openai.CodexGPT63AstraMetadata
+	return d
+}()
+
+// Restore the model contract after merging potentially stale relay metadata.
 func enforceGPT6AstraCodexDescriptor(descriptor *configuredCodexModelDescriptor, modelID string) {
 	if descriptor == nil {
 		return
 	}
 	modelID = strings.TrimSpace(modelID)
+	if openai.IsGPT63Astra(modelID) || openai.IsGPT63Astra(descriptor.Slug) {
+		descriptor.DefaultReasoningLevel = astra63Descriptor.DefaultReasoningLevel
+		descriptor.SupportedReasoningLevels = astra63Descriptor.SupportedReasoningLevels
+		descriptor.ContextWindow = astra63Descriptor.ContextWindow
+		descriptor.MaxContextWindow = astra63Descriptor.MaxContextWindow
+		descriptor.InputModalities = astra63Descriptor.InputModalities
+		descriptor.ModelMessages = astra63Descriptor.ModelMessages
+		descriptor.ServiceTiers = astra63Descriptor.ServiceTiers
+		return
+	}
 	if openai.IsGPT62Or63ModelSpelling(modelID) || openai.IsGPT62Or63ModelSpelling(descriptor.Slug) {
 		level := "medium"
 		descriptor.DefaultReasoningLevel = &level
@@ -459,9 +481,6 @@ func enforceGPT6AstraCodexDescriptor(descriptor *configuredCodexModelDescriptor,
 		tierModel := modelID
 		if !openai.IsGPT62Or63ModelSpelling(tierModel) {
 			tierModel = descriptor.Slug
-		}
-		if openai.GPT62Or63BaseModel(tierModel) == "gpt-6.3-astra" {
-			descriptor.InputModalities = []string{"text", "image", "audio"}
 		}
 		descriptor.ServiceTiers = configuredCodexServiceTiersForModel(tierModel)
 		return

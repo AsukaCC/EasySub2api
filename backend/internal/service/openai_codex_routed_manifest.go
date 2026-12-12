@@ -297,12 +297,18 @@ type configuredCodexModelDescriptor struct {
 
 type codexModelMetadataOverride struct {
 	UpstreamModelMetadata
+	disableAstraAudio       bool
 	reasoningConflict       bool
 	inputModalitiesConflict bool
 }
 
 func newConfiguredCodexModelDescriptor(modelID string) configuredCodexModelDescriptor {
 	modelID = strings.TrimSpace(modelID)
+	if openai.IsGPT63Astra(modelID) {
+		d := astra63Descriptor
+		d.Slug = modelID
+		return d
+	}
 	none := "none"
 	d := configuredCodexModelDescriptor{
 		Slug: modelID, DisplayName: modelID, Description: configuredCodexCustomDescription,
@@ -764,6 +770,9 @@ func buildCodexModelsManifest(modelIDs []string, imageInput map[string]bool, met
 			applyUpstreamModelMetadataToCodexDescriptor(&descriptor, value)
 		}
 		enforceGPT6AstraCodexDescriptor(&descriptor, metadataModelID)
+		if value := metadata[modelID]; openai.IsGPT63Astra(metadataModelID) && (value.disableAstraAudio || value.inputModalitiesConflict) {
+			descriptor.InputModalities = []string{"text", "image"}
+		}
 		if metadataModelID != modelID {
 			descriptor.DisplayName = modelID
 			descriptor.Description = configuredCodexCustomDescription

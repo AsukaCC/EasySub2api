@@ -562,6 +562,9 @@ func normalizeCodexModel(model string) string {
 }
 
 func normalizeKnownCodexModel(model string) (string, bool) {
+	if openai.IsGPT63Astra(model) {
+		return openai.GPT62Or63ForwardModel(model), true
+	}
 	if openai.IsRetiredModel(model) {
 		return "", false
 	}
@@ -1109,7 +1112,7 @@ func SupportsVerbosity(model string) bool {
 }
 
 func getNormalizedCodexModel(modelID string) string {
-	if base := openai.GPT62Or63BaseModel(modelID); base != "" {
+	if base := openai.GPT62Or63ForwardModel(modelID); base != "" {
 		return base
 	}
 	if openai.IsRetiredModel(modelID) {

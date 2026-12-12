@@ -47,20 +47,20 @@ const examples = computed<HeaderExample[]>(() => {
 </script>
 
 <template>
-  <div>
-    <div class="flex items-center">
-      <label class="input-label">{{ t('admin.accounts.upstreamRequestIdHeader') }}</label>
+  <div class="req-id-hdr">
+    <div class="req-id-hdr__label-row">
+      <label class="input-label req-id-hdr__label">{{ t('admin.accounts.upstreamRequestIdHeader') }}</label>
       <HelpTooltip width-class="w-80">
-        <p>{{ t('admin.accounts.upstreamRequestIdHeaderHelp.intro') }}</p>
+        <p class="req-id-hdr__tip-p">{{ t('admin.accounts.upstreamRequestIdHeaderHelp.intro') }}</p>
         <template v-if="examples.length">
-          <p class="mt-2 font-medium">{{ t('admin.accounts.upstreamRequestIdHeaderHelp.examplesTitle') }}</p>
-          <ul class="mt-1 space-y-1.5">
+          <p class="req-id-hdr__tip-title">{{ t('admin.accounts.upstreamRequestIdHeaderHelp.examplesTitle') }}</p>
+          <ul class="req-id-hdr__tip-list">
             <li v-for="item in examples" :key="item.label">
-              <div class="flex items-center justify-between gap-3">
-                <span class="text-gray-300">{{ item.label }}</span>
-                <code class="select-all rounded bg-white/10 px-1.5 py-0.5 font-mono text-[11px] text-white">{{ item.header }}</code>
+              <div class="req-id-hdr__tip-row">
+                <span class="req-id-hdr__tip-label">{{ item.label }}</span>
+                <code class="req-id-hdr__tip-code">{{ item.header }}</code>
               </div>
-              <p v-if="item.note" class="mt-0.5 text-gray-400">{{ item.note }}</p>
+              <p v-if="item.note" class="req-id-hdr__tip-note">{{ item.note }}</p>
             </li>
           </ul>
         </template>
@@ -75,3 +75,61 @@ const examples = computed<HeaderExample[]>(() => {
     />
   </div>
 </template>
+
+<style scoped lang="scss">
+.req-id-hdr__label-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 0.375rem;
+}
+
+.req-id-hdr__label {
+  margin-bottom: 0;
+}
+
+.req-id-hdr__tip-p {
+  margin: 0;
+}
+
+.req-id-hdr__tip-title {
+  margin: 0.5rem 0 0;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.req-id-hdr__tip-list {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.req-id-hdr__tip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.req-id-hdr__tip-label {
+  color: var(--color-text-secondary);
+}
+
+.req-id-hdr__tip-code {
+  user-select: all;
+  padding: 0.125rem 0.375rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--color-border-subtle);
+  background: var(--glass-field-bg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: var(--font-size-2xs);
+  color: var(--color-text-primary);
+}
+
+.req-id-hdr__tip-note {
+  margin: 0.125rem 0 0;
+  color: var(--color-text-tertiary);
+}
+</style>

@@ -1,6 +1,6 @@
 <template>
   <div class="codex-export-options">
-    <label class="form-label">
+    <label class="input-label">
       {{ t('keys.useKeyModal.codexOptions.model') }}
       <input class="input" data-testid="codex-main-model" :value="modelValue.model" @input="update('model', ($event.target as HTMLInputElement).value)" />
     </label>
@@ -8,7 +8,7 @@
       <input type="checkbox" data-testid="codex-subagent-follow" :checked="modelValue.subagentModel === null" @change="update('subagentModel', ($event.target as HTMLInputElement).checked ? null : modelValue.model)" />
       {{ t('keys.useKeyModal.codexOptions.followMain') }}
     </label>
-    <label v-if="modelValue.subagentModel !== null" class="form-label">
+    <label v-if="modelValue.subagentModel !== null" class="input-label">
       {{ t('keys.useKeyModal.codexOptions.subagent') }}
       <input class="input" data-testid="codex-subagent-model" :value="modelValue.subagentModel" @input="update('subagentModel', ($event.target as HTMLInputElement).value)" />
     </label>
@@ -34,5 +34,5 @@ function update<K extends keyof CodexExportSettings>(key: K, value: CodexExportS
 <style scoped>
 .codex-export-options { display: grid; gap: 12px; min-width: 0; }
 .codex-export-options .input { display: block; width: 100%; margin-top: 6px; }
-.codex-export-options__toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.codex-export-options__toggle { display: flex; align-items: center; gap: 8px; font-size: var(--font-size-sm); }
 </style>

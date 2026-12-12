@@ -315,6 +315,11 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 		}
 	}
 
+	responsesBody, err = prepareAstraRequest(ctx, responsesBody, upstreamModel, nil)
+	if err != nil {
+		writeAstraPolicyError(c, err)
+		return nil, err
+	}
 	// 4b. Apply OpenAI fast policy (may filter service_tier or block the request).
 	updatedBody, policyErr := s.applyOpenAIFastPolicyToBody(ctx, account, upstreamModel, responsesBody)
 	if policyErr != nil {
@@ -594,6 +599,7 @@ func (s *OpenAIGatewayService) handleChatBufferedStreamingResponse(
 		UpstreamModel:                 upstreamModel,
 		UpstreamResponseModel:         observedUpstreamResponseModel(c),
 		UpstreamResponseModelConflict: observedUpstreamResponseModelConflict(c),
+		UpstreamResponseServiceTier:   upstreamResponseModelObserverFromContext(c).ServiceTier(),
 		Stream:                        false,
 		Duration:                      time.Since(startTime),
 	}
@@ -673,6 +679,7 @@ func (s *OpenAIGatewayService) handleChatStreamingResponse(
 			UpstreamModel:                 upstreamModel,
 			UpstreamResponseModel:         observedUpstreamResponseModel(c),
 			UpstreamResponseModelConflict: observedUpstreamResponseModelConflict(c),
+			UpstreamResponseServiceTier:   upstreamResponseModelObserverFromContext(c).ServiceTier(),
 			Stream:                        true,
 			Duration:                      time.Since(startTime),
 			FirstTokenMs:                  firstTokenMs,

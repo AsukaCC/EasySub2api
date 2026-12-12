@@ -168,6 +168,26 @@ describe('Model fingerprint workflow', () => {
     expect(wrapper.get('[role="img"]').attributes('aria-label')).toBe('GPT 30.0%, Claude 70.0%')
   })
 
+  it('keeps an unidentified result distinct from its highest scoring candidate', async () => {
+    const snapshot: ModelFingerprintSnapshot = {
+      ...completed,
+      result: {
+        revision: 'v6', decision: 'reject', reject_reason: 'outside_library_or_incompatible', unknown_probability: 0.7,
+        models: [{ model: 'gpt-5.4', family: 'gpt', probability: 0.3 }],
+        families: [{ family: 'gpt', display_name: 'GPT', probability: 0.3 }]
+      }
+    }
+    const wrapper = mount(ModelFingerprintResult, { props: { snapshot, compact: true } })
+    mounts.push(wrapper)
+    expect(wrapper.text()).toContain('fingerprint.notAttributed')
+    expect(wrapper.text()).not.toContain('gpt-5.4')
+
+    await wrapper.setProps({ compact: false })
+    expect(wrapper.text()).toContain('rejectReasons.outside_library_or_incompatible')
+    expect(wrapper.get('[role="img"]').attributes('aria-label')).toContain('fingerprint.unknown 70.0%')
+    expect(wrapper.text()).toContain('gpt-5.4')
+  })
+
   it('shows only the highest share and expires saved list results exactly after 7 days', async () => {
     vi.setSystemTime(new Date('2026-09-27T23:59:59Z'))
     const wrapper = mount(ModelFingerprintCell, {
