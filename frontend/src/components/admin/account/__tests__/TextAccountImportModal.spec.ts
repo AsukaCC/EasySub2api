@@ -12,8 +12,8 @@ it('requires a platform, retries an uncertain request once with the same key, th
     BaseDialog: { template: '<div><slot/><slot name="footer"/></div>' },
     Select: { template: `<button type="button" @click="$emit('update:modelValue', 'openai')"/>` }
   } } })
-  const last = 'b---- pass ---MY'
-  const text = `a----pass---MY\n\n${last}`
+  const last = 'b---- pass ----MY'
+  const text = `a----pass----MY\n\n${last}`
   await wrapper.get('textarea').setValue(text)
   expect(wrapper.get('[type="submit"]').attributes('disabled')).toBeDefined()
   await wrapper.get('form button').trigger('click')

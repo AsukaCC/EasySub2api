@@ -422,6 +422,7 @@ func TestBuildSchedulerMetadataAccount_KeepsQuotaAutoPauseFields(t *testing.T) {
 		ID: schedulerTestID(88),
 		Extra: map[string]any{
 			"codex_5h_used_percent":        12.34,
+			"codex_credits_snapshot":       map[string]any{"fetched_at": 123},
 			"codex_7d_used_percent":        56.78,
 			"codex_5h_reset_at":            "2026-05-29T10:00:00Z",
 			"codex_7d_reset_at":            "2026-06-01T10:00:00Z",
@@ -438,6 +439,7 @@ func TestBuildSchedulerMetadataAccount_KeepsQuotaAutoPauseFields(t *testing.T) {
 	got := buildSchedulerMetadataAccount(account)
 
 	require.Equal(t, 12.34, got.Extra["codex_5h_used_percent"])
+	require.Equal(t, account.Extra["codex_credits_snapshot"], got.Extra["codex_credits_snapshot"])
 	require.Equal(t, 56.78, got.Extra["codex_7d_used_percent"])
 	require.Equal(t, "2026-05-29T10:00:00Z", got.Extra["codex_5h_reset_at"])
 	require.Equal(t, "2026-06-01T10:00:00Z", got.Extra["codex_7d_reset_at"])

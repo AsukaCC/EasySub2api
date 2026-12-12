@@ -2,10 +2,10 @@ export default {
     accounts: {
       textImport: {
         title: '文本批量添加', lines: '账号文本（每行一个，最多 100 个）',
-        example: '账号----密码---2FA密钥',
+        example: '账号----密码----2FA密钥',
         hint: '2FA 支持 Base32 密钥或 TOTP 链接。仅保存登录资料，账号默认停用、关闭调度，不自动认证。',
         submit: '添加 {count} 个账号', success: '已添加 {count} 个账号', pending: '待配置',
-        line: '第 {line} 行：', format: '请按「账号----密码---2FA密钥」填写，三项均不能为空。',
+        line: '第 {line} 行：', format: '请按「账号----密码----2FA密钥」填写，三项均不能为空。',
         invalid: '请检查 2FA 密钥，每项最多 4096 字节。', duplicate: '账号在本批次中重复。',
         limit: '每次最多添加 100 个账号。', save: '保存失败，请重试。', failed: '提交失败，请重试。',
         partial: '输入框中仅保留保存失败的账号，下方显示原始行号。'
@@ -1256,6 +1256,10 @@ export default {
         verifying: '验证中...',
         pleaseEnterSessionKey: '请输入至少一个有效的 sessionKey',
         authFailed: '授权失败',
+        invalidCallback: '回调中没有有效的授权码，请重新完成授权并复制回调链接。',
+        reauthRT: '手动输入 RT',
+        reauthRTHint: '请只粘贴当前账号的一个 Refresh Token。',
+        callbackMismatch: '回调与当前授权链接不匹配，请使用本次授权返回的链接。',
         cookieAuthFailed: 'Cookie 授权失败',
         keyAuthFailed: '密钥 {index}: {error}',
         successCreated: '成功创建 {count} 个账号',

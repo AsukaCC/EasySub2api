@@ -45,7 +45,7 @@
                 class="components-account-oauth-authorization-flow__field"
               />
               <span class="components-account-oauth-authorization-flow__text">{{
-                t(getOAuthKey('refreshTokenAuth'))
+                t(reauthorizing ? 'admin.accounts.oauth.reauthRT' : getOAuthKey('refreshTokenAuth'))
               }}</span>
             </label>
             <label v-if="showSsoOption" class="components-account-oauth-authorization-flow__label-2">
@@ -145,7 +145,7 @@
             class="components-account-oauth-authorization-flow__panel-8"
           >
             <p class="components-account-oauth-authorization-flow__description">
-              {{ t(getOAuthKey('refreshTokenDesc')) }}
+              {{ t(reauthorizing ? 'admin.accounts.oauth.reauthRTHint' : getOAuthKey('refreshTokenDesc')) }}
             </p>
 
             <!-- Refresh Token Input -->
@@ -166,13 +166,13 @@
                 v-model="refreshTokenInput"
                 rows="3"
                 class="components-account-oauth-authorization-flow__field-2 input"
-                :placeholder="t(getOAuthKey('refreshTokenPlaceholder'))"
+                :placeholder="reauthorizing ? 'Refresh Token' : t(getOAuthKey('refreshTokenPlaceholder'))"
               ></textarea>
               <p
                 v-if="parsedRefreshTokenCount > 1"
                 class="components-account-oauth-authorization-flow__description-2"
               >
-                {{ t('admin.accounts.oauth.batchCreateAccounts', { count: parsedRefreshTokenCount }) }}
+                {{ reauthorizing ? t('admin.accounts.oauth.reauthRTHint') : t('admin.accounts.oauth.batchCreateAccounts', { count: parsedRefreshTokenCount }) }}
               </p>
             </div>
 
@@ -190,12 +190,12 @@
             <button :aria-busy="loading"
               type="button"
               class="components-account-oauth-authorization-flow__action btn btn-primary"
-              :disabled="loading || !refreshTokenInput.trim()"
+              :disabled="loading || !refreshTokenInput.trim() || (reauthorizing && parsedRefreshTokenCount !== 1)"
               @click="handleValidateRefreshToken"
             >
-<LoadingButtonContent :loading="loading" :loading-text="t(getOAuthKey('validating'))">
+<LoadingButtonContent :loading="loading" :loading-text="t(reauthorizing ? 'admin.accounts.oauth.verifying' : getOAuthKey('validating'))">
 <Icon  name="sparkles" size="sm" class="components-account-oauth-authorization-flow__icon-4" />
-              {{ t(getOAuthKey('validateAndCreate')) }}
+              {{ t(reauthorizing ? 'admin.accounts.oauth.completeAuth' : getOAuthKey('validateAndCreate')) }}
 </LoadingButtonContent>
             </button>
           </div>
@@ -603,6 +603,7 @@
                   <button
                     type="button"
                     class="components-account-oauth-authorization-flow__action-5"
+                    :disabled="loading"
                     @click="handleRegenerate"
                   >
                     <Icon name="refresh" size="xs" class="components-account-oauth-authorization-flow__icon-8" />
@@ -692,11 +693,12 @@
 
                 <!-- Error Message -->
                 <div
-                  v-if="error"
+                  v-if="callbackError || error"
+                  role="alert"
                   class="components-account-oauth-authorization-flow__panel-20"
                 >
                   <p class="components-account-oauth-authorization-flow__description-3">
-                    {{ error }}
+                    {{ callbackError || error }}
                   </p>
                 </div>
               </div>
@@ -720,6 +722,7 @@ import type { AccountPlatform } from '@/types'
 import { adminAPI } from '@/api/admin'
 
 interface Props {
+  reauthorizing?: boolean
   addMethod: AddMethod
   authUrl?: string
   sessionId?: string
@@ -835,7 +838,6 @@ const codexPATInput = ref('')
 const ssoCookieInput = ref('')
 const emailPasswordInput = ref(props.initialEmailPassword || '')
 const showHelpDialog = ref(false)
-const oauthState = ref('')
 
 watch(
   () => [props.platform, props.showEmailPasswordOption] as const,
@@ -940,38 +942,38 @@ watch(inputMethod, (newVal) => {
   emit('update:inputMethod', newVal)
 })
 
-// Auto-extract code from callback URL (OpenAI/Grok)
-// e.g., http://localhost:8085/callback?code=xxx...&state=...
-watch(authCodeInput, (newVal) => {
-  if (props.platform !== 'openai' && props.platform !== 'grok') return
-
-  const trimmed = newVal.trim()
-  // Check if it looks like a URL with code parameter
-  if (trimmed.includes('code=')) {
-    try {
-      // Try to parse as URL
-      const url = trimmed.includes('?') ? new URL(trimmed) : new URL(`http://localhost/callback?${trimmed.replace(/^\?/, '')}`)
-      const code = url.searchParams.get('code')
-      const stateParam = url.searchParams.get('state')
-      if (stateParam) {
-        oauthState.value = stateParam
-      }
-      if (code && code !== trimmed) {
-        // Replace the input with just the code
-        authCodeInput.value = code
-      }
-    } catch {
-      // If URL parsing fails, try regex extraction
-      const match = trimmed.match(/[?&]code=([^&]+)/)
-      const stateMatch = trimmed.match(/[?&]state=([^&]+)/)
-      if (stateMatch && stateMatch[1]) {
-        oauthState.value = stateMatch[1]
-      }
-      if (match && match[1] && match[1] !== trimmed) {
-        authCodeInput.value = match[1]
-      }
-    }
+// Derive code and state together: editing the input must never reuse a previous callback's state.
+const callback = computed(() => {
+  const input = authCodeInput.value.trim()
+  const queryStart = input.indexOf('?')
+  if (queryStart < 0 && !/^https?:\/\//i.test(input) && !/(?:^|[&#])(?:code|state|error)=/.test(input)) {
+    const split = props.platform === 'anthropic' ? input.indexOf('#') : -1
+    return split < 0 ? { code: input, state: '' } : { code: input.slice(0, split), state: input.slice(split + 1) }
   }
+  const query = input.slice(queryStart + 1).replace(/^#/, '').split('#')[0]
+  const params = new URLSearchParams(query)
+  const code = params.get('code')?.trim() || ''
+  const state = params.get('state') || ''
+  if (params.has('error') || params.getAll('code').length !== 1 || params.getAll('state').length > 1 ||
+      (params.has('state') && !state.trim())) return { code: '', state: '' }
+  return { code, state }
+})
+
+const callbackError = computed(() => {
+  if (!authCodeInput.value.trim()) return ''
+  if (!callback.value.code) return t('admin.accounts.oauth.invalidCallback')
+  if (callback.value.state && props.authUrl) {
+    const expected = new URLSearchParams(props.authUrl.split('?')[1]).get('state')
+    if (expected && callback.value.state !== expected) return t('admin.accounts.oauth.callbackMismatch')
+  }
+  return ''
+})
+
+const authCode = computed(() => {
+  if (callbackError.value) return ''
+  const { code, state } = callback.value
+  // Claude's exchange endpoint takes a single code#state field.
+  return props.platform === 'anthropic' && state ? `${code}#${state}` : code
 })
 
 // Methods
@@ -1026,8 +1028,8 @@ const handleImportSSO = () => {
 
 // Expose methods and state
 defineExpose({
-  authCode: authCodeInput,
-  oauthState,
+  authCode,
+  oauthState: computed(() => callback.value.state),
   sessionKey: sessionKeyInput,
   refreshToken: refreshTokenInput,
   sessionToken: sessionTokenInput,
@@ -1038,7 +1040,6 @@ defineExpose({
   inputMethod,
   reset: () => {
     authCodeInput.value = ''
-    oauthState.value = ''
     sessionKeyInput.value = ''
     refreshTokenInput.value = ''
     sessionTokenInput.value = ''

@@ -437,6 +437,14 @@ func (s *defaultOpenAIAccountScheduler) Select(
 		}
 	}
 
+	selection, decision, err := s.service.selectWithCodexCreditDecision(ctx, func(ctx context.Context) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
+		return s.selectWithAffinity(ctx, req)
+	})
+	return selection, decision, err
+}
+
+func (s *defaultOpenAIAccountScheduler) selectWithAffinity(ctx context.Context, req OpenAIAccountScheduleRequest) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
+	decision := OpenAIAccountScheduleDecision{}
 	req.affinityState = &openAISchedulingAffinityState{}
 	var escapedStickyFallback *OpenAIAccountScheduleRequest
 	account, escapedStickyID, err := s.resolveSessionSticky(ctx, req)
@@ -2091,6 +2099,17 @@ func (s *OpenAIGatewayService) selectAccountWithScheduler(
 	platform string,
 	previousResponseCanMove bool,
 	useUpstreamTokenCost bool,
+) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
+	return s.selectWithCodexCreditDecision(ctx, func(ctx context.Context) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
+		return s.selectAccountAcrossGroups(ctx, groupID, previousResponseID, sessionHash, requestedModel, excludedIDs, requiredTransport, requiredCapability, requiredImageCapability, requireCompact, platform, previousResponseCanMove, useUpstreamTokenCost)
+	})
+}
+
+func (s *OpenAIGatewayService) selectAccountAcrossGroups(
+	ctx context.Context, groupID *string, previousResponseID, sessionHash, requestedModel string,
+	excludedIDs map[string]struct{}, requiredTransport OpenAIUpstreamTransport,
+	requiredCapability OpenAIEndpointCapability, requiredImageCapability OpenAIImagesCapability,
+	requireCompact bool, platform string, previousResponseCanMove, useUpstreamTokenCost bool,
 ) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
 	groupIDs := apiKeyGroupIDsFromContext(ctx, groupID)
 	userID, _ := ctx.Value(ctxkey.UserID).(string)

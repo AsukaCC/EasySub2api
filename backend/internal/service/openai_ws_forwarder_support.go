@@ -411,6 +411,8 @@ func (s *OpenAIGatewayService) selectAccountByPreviousResponseIDForCapability(
 	if s == nil {
 		return nil, nil
 	}
+	// A non-movable response chain can only continue on its original account.
+	ctx = context.WithValue(ctx, codexCreditPassKey{}, &codexCreditPass{resolver: s.codexCredits, paid: true})
 	accountID, account, responseID, store := s.resolveAccountByPreviousResponseIDForCapability(ctx, groupID, previousResponseID, requestedModel, excludedIDs, requiredCapability, requireCompact)
 	if accountID == "" || account == nil || store == nil {
 		return nil, nil
@@ -500,7 +502,7 @@ func (s *OpenAIGatewayService) resolveAccountByPreviousResponseIDForCapability(
 	if s.getOpenAIWSProtocolResolver().Resolve(account).Transport != OpenAIUpstreamTransportResponsesWebsocketV2 {
 		return "", nil, "", nil
 	}
-	if shouldClearStickySession(account, requestedModel) || !account.IsOpenAI() || !account.IsSchedulable() {
+	if shouldClearStickySession(account, requestedModel) || !account.IsOpenAI() || !account.IsSchedulable() || s.isOpenAIAccountRequestRuntimeBlocked(account, requestedModel) {
 		_ = store.DeleteResponseAccount(ctx, derefGroupID(groupID), responseID)
 		return "", nil, "", nil
 	}

@@ -47,15 +47,22 @@ func (h *AccountHandler) ImportLoginCredentials(c *gin.Context) {
 			response.BadRequest(c, "Too many accounts")
 			return
 		}
-		username, rest, _ := strings.Cut(raw, "----")
+		const separator = "----"
+		username, rest, _ := strings.Cut(raw, separator)
 		username = strings.TrimSpace(username)
 		// Split at the last separator so a password may itself contain hyphens.
-		end := strings.LastIndex(rest, "---")
-		if username == "" || end <= 0 || strings.TrimSpace(rest[:end]) == "" || strings.TrimSpace(rest[end+3:]) == "" {
+		end := strings.LastIndex(rest, separator)
+		if username == "" || end <= 0 {
 			result.Errors = append(result.Errors, loginImportError{line, "format"})
 			continue
 		}
-		record := service.AccountLoginRecord{Username: username, Password: rest[:end], TOTP: strings.TrimSpace(rest[end+3:])}
+		password := rest[:end]
+		secret := strings.TrimSpace(rest[end+len(separator):])
+		if strings.TrimSpace(password) == "" || secret == "" {
+			result.Errors = append(result.Errors, loginImportError{line, "format"})
+			continue
+		}
+		record := service.AccountLoginRecord{Username: username, Password: password, TOTP: secret}
 		if _, err := record.Credentials(); err != nil {
 			result.Errors = append(result.Errors, loginImportError{line, "invalid"})
 			continue

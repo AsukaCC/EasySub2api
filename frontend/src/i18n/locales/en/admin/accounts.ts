@@ -2,10 +2,10 @@ export default {
     accounts: {
       textImport: {
         title: 'Add from text', lines: 'Accounts (one per line, up to 100)',
-        example: 'Username----Password---2FA secret',
+        example: 'Username----Password----2FA secret',
         hint: 'Use a Base32 secret or TOTP URI. Only login details are saved. Accounts start inactive with scheduling off. No automatic authentication.',
         submit: 'Add accounts ({count})', success: 'Accounts added: {count}', pending: 'Setup pending',
-        line: 'Line {line}:', format: 'Use Username----Password---2FA secret. All three fields are required.',
+        line: 'Line {line}:', format: 'Use Username----Password----2FA secret. All three fields are required.',
         invalid: 'Check the 2FA secret and keep each field within 4096 bytes.', duplicate: 'Duplicate username in this batch.',
         limit: 'Add up to 100 accounts at once.', save: 'Could not save. Please retry.', failed: 'Submission failed. Please retry.',
         partial: 'Only unsaved accounts remain in the text box. Line numbers refer to the original input.'
@@ -1185,6 +1185,10 @@ export default {
         verifying: 'Verifying...',
         pleaseEnterSessionKey: 'Please enter at least one valid sessionKey',
         authFailed: 'Authorization failed',
+        invalidCallback: 'The callback has no valid code. Authorize again and copy the callback URL.',
+        reauthRT: 'Enter refresh token',
+        reauthRTHint: 'Paste one refresh token for this account.',
+        callbackMismatch: 'This callback does not match the current authorization link. Use the callback from this session.',
         cookieAuthFailed: 'Cookie authorization failed',
         keyAuthFailed: 'Key {index}: {error}',
         successCreated: 'Successfully created {count} account(s)',

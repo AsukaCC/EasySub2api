@@ -471,7 +471,7 @@
     <BaseDialog :show="!!loginInfoAccount" :title="loginInfoAccount?.name || t('admin.accounts.loginInfo.title')" width="normal" @close="loginInfoAccount = null">
       <AccountLoginFields v-if="loginInfoAccount" :key="loginInfoAccount.id" :account="loginInfoAccount" readonly />
     </BaseDialog>
-    <ReAuthAccountModal :show="showReAuth" :account="reAuthAcc" @close="closeReAuthModal" @reauthorized="handleAccountUpdated" />
+    <ReAuthAccountModal v-if="showReAuth && reAuthAcc" :key="reAuthAcc.id" :show="showReAuth" :account="reAuthAcc" @close="closeReAuthModal" @reauthorized="handleAccountUpdated" />
     <AccountTestModal :show="showTest" :account="testingAcc" @close="closeTestModal" />
     <ModelFingerprintModal :show="!!fingerprintAcc" :account="fingerprintAcc" @close="fingerprintAcc = null" @update="updateFingerprint" />
     <AccountStatsModal :show="showStats" :account="statsAcc" @close="closeStatsModal" />

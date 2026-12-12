@@ -1887,14 +1887,21 @@ func buildOpenAIAutoResetUsageUpdates(usage *OpenAIQuotaUsage, now time.Time) ma
 		}
 		used := window.UsedPercent
 		resetAfter := int(window.ResetAfterSeconds)
+		if resetAfter <= 0 && window.ResetAt > 0 {
+			resetAfter = int(window.ResetAt - now.Unix())
+		}
+		var reset *int
+		if resetAfter > 0 || window.ResetAt > 0 {
+			reset = &resetAfter
+		}
 		windowMinutes := int(window.LimitWindowSeconds / 60)
 		if primary {
 			snapshot.PrimaryUsedPercent = &used
-			snapshot.PrimaryResetAfterSeconds = &resetAfter
+			snapshot.PrimaryResetAfterSeconds = reset
 			snapshot.PrimaryWindowMinutes = &windowMinutes
 		} else {
 			snapshot.SecondaryUsedPercent = &used
-			snapshot.SecondaryResetAfterSeconds = &resetAfter
+			snapshot.SecondaryResetAfterSeconds = reset
 			snapshot.SecondaryWindowMinutes = &windowMinutes
 		}
 	}
