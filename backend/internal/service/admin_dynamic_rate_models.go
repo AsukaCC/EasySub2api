@@ -107,7 +107,8 @@ func (s *adminServiceImpl) GetGroupDynamicRateModelCandidates(ctx context.Contex
 		}
 		for i := range accounts {
 			acc := &accounts[i]
-			if acc.Platform != group.Platform && !(group.Platform == PlatformComposite && isConcreteRequestPlatform(acc.Platform)) {
+			if acc.Platform != group.Platform &&
+				(group.Platform != PlatformComposite || !isConcreteRequestPlatform(acc.Platform)) {
 				continue
 			}
 			if !acc.IsOpenAIPassthroughEnabled() {
