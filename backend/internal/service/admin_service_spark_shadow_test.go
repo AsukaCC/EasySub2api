@@ -46,6 +46,19 @@ func (s *sparkShadowRepoStub) Create(_ context.Context, account *Account) error 
 	return nil
 }
 
+func (s *sparkShadowRepoStub) BulkUpdate(_ context.Context, ids []string, updates AccountBulkUpdate) (int64, error) {
+	for _, id := range ids {
+		account := s.accounts[id]
+		if account == nil {
+			return 0, ErrAccountNotFound
+		}
+		if updates.ProxyID != nil {
+			account.ProxyID = updates.ProxyID
+		}
+	}
+	return int64(len(ids)), nil
+}
+
 func (s *sparkShadowRepoStub) GetByID(_ context.Context, id string) (*Account, error) {
 	acc, ok := s.accounts[id]
 	if !ok {

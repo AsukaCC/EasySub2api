@@ -2084,6 +2084,28 @@
         </div>
       </div>
 
+      <div
+        v-if="account?.platform === 'openai' && (account?.type === 'oauth' || account?.type === 'setup-token' || account?.type === 'apikey')"
+        class="components-account-edit-account-modal__panel-3"
+      >
+        <div class="components-account-edit-account-modal__panel-16">
+          <div class="components-account-edit-account-modal__panel-17">
+            <label class="components-account-edit-account-modal__label input-label" for="edit-strict-mode-toggle">{{ t('admin.accounts.openai.strictMode') }}</label>
+            <p class="components-account-edit-account-modal__description-4">
+              {{ t('admin.accounts.openai.strictModeDesc') }}
+            </p>
+            <p v-if="!strictMode && account.extra?.request_integrity_mode === 'observe'" class="components-account-edit-account-modal__description-4">
+              {{ t('admin.accounts.openai.strictModeObserve') }}
+            </p>
+          </div>
+          <Toggle
+            id="edit-strict-mode-toggle"
+            v-model="strictMode"
+            :aria-label="t('admin.accounts.openai.strictMode')"
+          />
+        </div>
+      </div>
+
       <!-- Codex 指纹收敛模式（仅 OpenAI OAuth） -->
       <div
         v-if="account?.platform === 'openai' && account?.type === 'oauth'"
@@ -3272,6 +3294,7 @@ const openaiOAuthResponsesWebSocketV2Mode = ref<OpenAIWSMode>(OPENAI_WS_MODE_OFF
 const openaiAPIKeyResponsesWebSocketV2Mode = ref<OpenAIWSMode>(OPENAI_WS_MODE_OFF)
 const codexCLIOnlyEnabled = ref(false)
 const codexCLIOnlyAppServerEnabled = ref(false)
+const strictMode = ref(false)
 type CodexFingerprintMode = 'off' | 'device' | 'session' | 'full'
 const codexFingerprintMode = ref<CodexFingerprintMode>('off')
 type CodexImageToolMode = 'inherit' | 'enabled' | 'disabled' | 'block'
@@ -3737,6 +3760,7 @@ const syncFormFromAccount = (newAccount: Account | null) => {
   openaiAPIKeyResponsesWebSocketV2Mode.value = OPENAI_WS_MODE_OFF
   codexCLIOnlyEnabled.value = false
   codexCLIOnlyAppServerEnabled.value = false
+  strictMode.value = extra?.request_integrity_mode === 'enforce'
   codexFingerprintMode.value = 'off'
   codexImageToolMode.value = 'inherit'
   anthropicPassthroughEnabled.value = false
@@ -4931,6 +4955,11 @@ const handleSubmit = async () => {
     if (props.account.platform === 'openai' && (props.account.type === 'oauth' || props.account.type === 'setup-token' || props.account.type === 'apikey')) {
       const currentExtra = (props.account.extra as Record<string, unknown>) || {}
       const newExtra: Record<string, unknown> = { ...currentExtra }
+      if (strictMode.value) {
+        newExtra.request_integrity_mode = 'enforce'
+      } else if (currentExtra.request_integrity_mode === 'enforce') {
+        newExtra.request_integrity_mode = 'off'
+      }
       const hadCodexCLIOnlyEnabled = currentExtra.codex_cli_only === true
       if (props.account.type === 'oauth' || props.account.type === 'setup-token') {
         newExtra.openai_oauth_responses_websockets_v2_mode = openaiOAuthResponsesWebSocketV2Mode.value

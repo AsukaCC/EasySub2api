@@ -1051,6 +1051,33 @@
         </div>
       </div>
 
+      <div
+        v-if="allOpenAIPassthroughCapable"
+        class="components-account-bulk-edit-account-modal__panel-3"
+      >
+        <div class="components-account-bulk-edit-account-modal__panel-4">
+          <div class="components-account-bulk-edit-account-modal__panel-5">
+            <label class="components-account-bulk-edit-account-modal__label input-label" for="bulk-edit-strict-mode-enabled">{{ t('admin.accounts.openai.strictMode') }}</label>
+            <p class="components-account-bulk-edit-account-modal__description-3">
+              {{ t('admin.accounts.openai.strictModeDesc') }}
+            </p>
+          </div>
+          <input
+            id="bulk-edit-strict-mode-enabled"
+            v-model="applyStrictMode"
+            type="checkbox"
+            :aria-label="t('admin.accounts.openai.strictMode')"
+            class="components-account-bulk-edit-account-modal__field"
+          />
+          <Toggle
+            id="bulk-edit-strict-mode-toggle"
+            v-model="strictMode"
+            :disabled="!applyStrictMode"
+            :aria-label="t('admin.accounts.openai.strictMode')"
+          />
+        </div>
+      </div>
+
       <!-- Codex 指纹收敛模式（仅 OpenAI OAuth） -->
       <div v-if="allOpenAIOAuth" class="components-account-bulk-edit-account-modal__panel-3">
         <div class="components-account-bulk-edit-account-modal__panel-4">
@@ -1540,6 +1567,7 @@ import type {
 } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
+import Toggle from '@/components/common/Toggle.vue'
 import ProxySelector from '@/components/common/ProxySelector.vue'
 import GroupSelector from '@/components/common/GroupSelector.vue'
 import ModelWhitelistSelector from '@/components/account/ModelWhitelistSelector.vue'
@@ -1781,7 +1809,9 @@ const openaiAPIKeyResponsesWebSocketV2Mode = ref<OpenAIWSMode>(OPENAI_WS_MODE_OF
 const upstreamBillingAutoProbeMode = ref<'enabled' | 'disabled'>('enabled')
 const codexCLIOnlyEnabled = ref(false)
 const codexCLIOnlyAppServerEnabled = ref(false)
+const strictMode = ref(false)
 type CodexFingerprintMode = 'off' | 'device' | 'session' | 'full'
+const applyStrictMode = ref(false)
 const enableCodexFingerprintMode = ref(false)
 const codexFingerprintMode = ref<CodexFingerprintMode>('off')
 const codexFingerprintModeOptions = computed(() => [
@@ -2188,6 +2218,10 @@ const buildUpdatePayload = (): Record<string, unknown> | null => {
     extra.codex_cli_only_allow_app_server = codexCLIOnlyAppServerEnabled.value
   }
 
+  if (applyStrictMode.value && allOpenAIPassthroughCapable.value) {
+    ensureExtra().request_integrity_mode = strictMode.value ? 'enforce' : 'off'
+  }
+
   if (enableCodexFingerprintMode.value) {
     const extra = ensureExtra()
     // off = 默认值，清键即可；device/session/full 是显式 opt-in，必须落键（#5610）。
@@ -2278,6 +2312,7 @@ const handleSubmit = async () => {
     enableUpstreamBillingAutoProbe.value ||
     enableCodexCLIOnly.value ||
     enableCodexCLIOnlyAppServer.value ||
+    (applyStrictMode.value && allOpenAIPassthroughCapable.value) ||
     enableCodexFingerprintMode.value ||
     enableOpenAICompactMode.value ||
     enableOpenAICompactModelMapping.value ||
@@ -2408,6 +2443,8 @@ watch(
       enableUpstreamBillingAutoProbe.value = false
       enableCodexCLIOnly.value = false
       enableCodexCLIOnlyAppServer.value = false
+      applyStrictMode.value = false
+      strictMode.value = false
       enableCodexFingerprintMode.value = false
       codexFingerprintMode.value = 'off'
       enableOpenAICompactMode.value = false

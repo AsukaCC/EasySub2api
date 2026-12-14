@@ -25,6 +25,7 @@ func TestFilterSchedulerCredentialsKeepsSubscriptionPlanType(t *testing.T) {
 func TestSchedulerMetadataAccountKeepsOpenAISubscriptionIdentity(t *testing.T) {
 	account := service.Account{
 		ID:       "account-24",
+		Extra:    map[string]any{"request_integrity_mode": "enforce"},
 		Platform: service.PlatformOpenAI,
 		Type:     service.AccountTypeOAuth,
 		Credentials: map[string]any{
@@ -36,6 +37,7 @@ func TestSchedulerMetadataAccountKeepsOpenAISubscriptionIdentity(t *testing.T) {
 	metadata := buildSchedulerMetadataAccount(account)
 
 	require.True(t, metadata.IsOpenAIChatGPTSubscription())
+	require.Equal(t, "enforce", metadata.RequestIntegrityMode())
 	require.Empty(t, metadata.GetCredential("access_token"))
 }
 

@@ -294,6 +294,29 @@ describe('EditAccountModal', () => {
     showErrorMock.mockClear()
   })
 
+  it.each([
+    [undefined, true, 'enforce'],
+    ['enforce', true, 'off'],
+    ['observe', false, 'observe'],
+    [undefined, false, undefined]
+  ] as const)('loads strict mode %s and saves after toggle=%s', async (mode, toggle, expected) => {
+    const account = {
+      ...buildAccount(), type: 'oauth',
+      extra: { request_integrity_mode: mode, codex_fingerprint_mode: 'session' }
+    }
+    updateAccountMock.mockReset().mockResolvedValue(account)
+    checkMixedChannelRiskMock.mockResolvedValue({ has_risk: false })
+    const wrapper = mountModal(account)
+    const control = wrapper.get('#edit-strict-mode-toggle')
+    expect(control.attributes('aria-checked')).toBe(String(mode === 'enforce'))
+    if (toggle) await control.trigger('click')
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    const extra = updateAccountMock.mock.calls[0][1].extra
+    expect(extra.request_integrity_mode).toBe(expected)
+    expect(extra.codex_fingerprint_mode).toBe('session')
+  })
+
   it.each(['off', 'device', 'session', 'full'])('saves the standalone Codex fingerprint selection %s on a previously managed account', async mode => {
     const account = {
       ...buildAccount(), type: 'oauth', anti_degradation: true, protection_scope: 'legacy',

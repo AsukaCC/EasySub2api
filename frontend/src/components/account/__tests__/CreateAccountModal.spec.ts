@@ -166,10 +166,23 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
   })
 
   it('sends false explicitly for normal OpenAI account creation by default', async () => {
-    await submitApiKeyAccount('openai')
+    const wrapper = await submitApiKeyAccount('openai')
+    expect(wrapper.get('#create-strict-mode-toggle').attributes('aria-checked')).toBe('false')
+    expect(createAccountMock.mock.calls[0][0].extra.request_integrity_mode).toBeUndefined()
 
     expect(createAccountMock).toHaveBeenCalledTimes(1)
     expect(createAccountMock.mock.calls[0]?.[0]?.extra?.openai_long_context_billing_enabled).toBe(false)
+  })
+
+  it('includes strict mode when explicitly enabled for Codex imports', async () => {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'OpenAI')
+    await wrapper.get('#create-strict-mode-toggle').trigger('click')
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('Codex import')
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await wrapper.get('[data-testid="import-codex-session"]').trigger('click')
+    await flushPromises()
+    expect(importCodexSessionMock.mock.calls[0][0].extra.request_integrity_mode).toBe('enforce')
   })
 
   it('saves optional login details during API key creation', async () => {

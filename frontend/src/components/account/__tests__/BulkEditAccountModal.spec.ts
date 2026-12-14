@@ -237,6 +237,19 @@ describe('BulkEditAccountModal', () => {
     })
   })
 
+  it.each(['off', 'enforce'])('OpenAI 批量编辑显式设置严格模式 %s', async mode => {
+    const wrapper = mountModal({ selectedPlatforms: ['openai'], selectedTypes: ['oauth'] })
+    const toggle = wrapper.get('#bulk-edit-strict-mode-toggle')
+    expect(toggle.attributes('disabled')).toBeDefined()
+    await wrapper.get('#bulk-edit-strict-mode-enabled').setValue(true)
+    if (mode === 'enforce') await toggle.trigger('click')
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith([1, 2], {
+      extra: { request_integrity_mode: mode }
+    })
+  })
+
   it('OpenAI 账号批量编辑可开启自动透传', async () => {
     const wrapper = mountModal({
       selectedPlatforms: ['openai'],

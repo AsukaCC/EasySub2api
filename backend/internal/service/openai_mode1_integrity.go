@@ -76,8 +76,15 @@ func validateMode1RequestIntegrityForAccount(account *Account, original, forward
 				before["model"] = actual
 			}
 		}
-		mode1CanonicalizeCodexRequest(before)
-		mode1CanonicalizeCodexRequest(after)
+		// Responses keeps promoted system messages as developer messages.
+		// Chat may omit them. In either case verify the promoted instructions.
+		src, _ := before["input"].([]any)
+		dst, _ := after["input"].([]any)
+		mode1CanonicalizeCodexRequest(before, len(src) > len(dst))
+		mode1CanonicalizeCodexRequest(after, false)
+		if err := reconcileCodexInput(before, after); err != nil {
+			return err
+		}
 		if !hadInstructions {
 			// HTTP can inject its default before system-message promotion;
 			// accept that exact default suffix without relaxing user text.
@@ -92,8 +99,17 @@ func validateMode1RequestIntegrityForAccount(account *Account, original, forward
 		}
 	}
 	for _, key := range []string{"model", "input", "instructions", "reasoning", "tools", "tool_choice", "parallel_tool_calls", "text", "previous_response_id", "max_output_tokens", "max_completion_tokens", "session", "functions", "function_call"} {
-		if value, exists := before[key]; exists && !reflect.DeepEqual(value, after[key]) {
-			return infraerrors.BadRequest("MODE1_LOSSY_TRANSFORM", "模式一阻止了会改变请求语义的转换，字段："+key)
+		value, exists := before[key]
+		if !exists {
+			continue
+		}
+		actual, present := after[key]
+		if !present || !reflect.DeepEqual(value, actual) {
+			path, kind := key, "removed"
+			if present {
+				path, kind = integrityDifference(key, value, actual, 0)
+			}
+			return integrityMismatch(path, kind)
 		}
 	}
 	return nil
@@ -109,4 +125,9 @@ func validateMode1StagedRequest(c *gin.Context, a *Account, forwarded []byte) er
 		return nil
 	}
 	return checkAccountRequestIntegrity(c, a, s.body, forwarded)
+}
+
+func integrityMismatch(path, kind string) error {
+	return infraerrors.BadRequest("MODE1_LOSSY_TRANSFORM", "请求转换存在未确认的差异，字段："+path).
+		WithMetadata(map[string]string{"field": path, "change": kind})
 }

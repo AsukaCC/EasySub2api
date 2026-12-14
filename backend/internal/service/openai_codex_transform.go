@@ -442,16 +442,19 @@ func normalizeCodexToolRoleMessages(input []any) ([]any, bool) {
 			continue
 		}
 
-		output := extractTextFromContent(m["content"])
-		if output == "" {
-			if value, ok := m["output"].(string); ok {
-				output = value
+		output, lossless := losslessCodexToolOutput(m)
+		if !lossless {
+			// Legacy fallback remains subject to the independent integrity check.
+			text := extractTextFromContent(m["content"])
+			if text == "" {
+				text, _ = m["output"].(string)
 			}
-		}
-		if output == "" && m["content"] != nil {
-			if b, err := json.Marshal(m["content"]); err == nil {
-				output = string(b)
+			if text == "" && m["content"] != nil {
+				if b, err := json.Marshal(m["content"]); err == nil {
+					text = string(b)
+				}
 			}
+			output = text
 		}
 
 		normalized = append(normalized, map[string]any{
@@ -1223,7 +1226,7 @@ func extractLosslessTextFromContent(content any) (string, bool) {
 				return "", false
 			}
 			typeName, ok := m["type"].(string)
-			if !ok || (typeName != "text" && typeName != "input_text" && typeName != "output_text") {
+			if !ok || len(m) != 2 || (typeName != "text" && typeName != "input_text" && typeName != "output_text") {
 				return "", false
 			}
 			text, ok := m["text"].(string)
@@ -1507,12 +1510,7 @@ func filterCodexInputWithOptions(input []any, opts codexInputFilterOptions) []an
 
 		if codexInputItemRequiresName(typ) {
 			if strings.TrimSpace(firstNonEmptyString(m["name"])) == "" {
-				name := firstNonEmptyString(m["tool_name"])
-				if name == "" {
-					if function, ok := m["function"].(map[string]any); ok {
-						name = firstNonEmptyString(function["name"])
-					}
-				}
+				name := codexInputToolName(m)
 				if name == "" {
 					name = "tool"
 				}
@@ -1663,4 +1661,51 @@ func normalizeCodexTools(reqBody map[string]any) bool {
 	}
 
 	return modified
+}
+
+// Only names derived from the request are lossless. The legacy fallback
+// "tool" is deliberately excluded from integrity equivalence.
+func codexInputToolName(item map[string]any) string {
+	fn, _ := item["function"].(map[string]any)
+	return firstNonEmptyString(item["tool_name"], fn["name"])
+}
+
+// Preserve supported mixed tool results in their original order. Extracting
+// just the text here would silently discard images and file attachments.
+func losslessCodexToolOutput(item map[string]any) (any, bool) {
+	content := item["content"]
+	if text, ok := extractLosslessTextFromContent(content); ok {
+		if output, exists := item["output"]; exists && output != text {
+			return nil, false
+		}
+		return text, true
+	}
+	if content == nil {
+		output, ok := item["output"].(string)
+		return output, ok
+	}
+	parts, ok := content.([]any)
+	if !ok || item["output"] != nil {
+		return nil, false
+	}
+	result := make([]any, 0, len(parts))
+	for _, raw := range parts {
+		part, ok := raw.(map[string]any)
+		if !ok {
+			return nil, false
+		}
+		switch part["type"] {
+		case "input_image", "input_file":
+			result = append(result, part)
+		case "text", "output_text", "input_text":
+			text, ok := part["text"].(string)
+			if !ok || len(part) != 2 {
+				return nil, false
+			}
+			result = append(result, map[string]any{"type": "input_text", "text": text})
+		default:
+			return nil, false
+		}
+	}
+	return result, true
 }

@@ -297,7 +297,8 @@ func TestAdminServiceBulkUpdateAccounts_ResolvesIDsFromFilters(t *testing.T) {
 	filtersValue.Elem().FieldByName("Platform").SetString(PlatformOpenAI)
 	filtersValue.Elem().FieldByName("Type").SetString(AccountTypeOAuth)
 	filtersValue.Elem().FieldByName("Status").SetString(StatusActive)
-	filtersValue.Elem().FieldByName("Group").SetString("12")
+	const groupID = "0195cfca-7bb2-7e44-a595-20b245d4f1d1"
+	filtersValue.Elem().FieldByName("Group").SetString(groupID)
 	filtersValue.Elem().FieldByName("PrivacyMode").SetString(PrivacyModeCFBlocked)
 	filtersValue.Elem().FieldByName("Search").SetString("bulk-target")
 	filtersField.Set(filtersValue)
@@ -309,7 +310,7 @@ func TestAdminServiceBulkUpdateAccounts_ResolvesIDsFromFilters(t *testing.T) {
 	require.Equal(t, AccountTypeOAuth, repo.lastListFilters.accountType)
 	require.Equal(t, StatusActive, repo.lastListFilters.status)
 	require.Equal(t, "bulk-target", repo.lastListFilters.search)
-	require.Equal(t, "12", repo.lastListFilters.groupID)
+	require.Equal(t, groupID, repo.lastListFilters.groupID)
 	require.Equal(t, PrivacyModeCFBlocked, repo.lastListFilters.privacyMode)
 	require.Equal(t, []string{"7", "11"}, repo.bulkUpdateIDs)
 	require.Equal(t, 2, result.Success)
@@ -637,6 +638,28 @@ func TestAdminServiceBulkUpdateAccounts_ModelForwarding(t *testing.T) {
 			} else {
 				require.Equal(t, map[string]any{"client-*": "gpt-6.1-sol"}, repo.lastBulkUpdate.Credentials["model_forwarding"])
 			}
+		})
+	}
+}
+
+func TestAdminServiceBulkUpdateAccounts_RequestIntegrity(t *testing.T) {
+	for _, tc := range []struct {
+		mode, platform string
+		valid          bool
+	}{
+		{"off", PlatformOpenAI, true}, {"enforce", PlatformOpenAI, true}, {"bad", PlatformOpenAI, false}, {"enforce", PlatformAnthropic, false},
+	} {
+		t.Run(tc.platform+"/"+tc.mode, func(t *testing.T) {
+			repo := &accountRepoStubForBulkUpdate{getByIDsAccounts: []*Account{{ID: "1", Platform: tc.platform, Type: AccountTypeOAuth}}}
+			svc := &adminServiceImpl{accountRepo: repo}
+			_, err := svc.BulkUpdateAccounts(context.Background(), &BulkUpdateAccountsInput{AccountIDs: []string{"1"}, Extra: map[string]any{requestIntegrityModeKey: tc.mode}})
+			if !tc.valid {
+				require.Error(t, err)
+				require.Zero(t, repo.bulkUpdateCalls)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.mode, repo.lastBulkUpdate.Extra[requestIntegrityModeKey])
 		})
 	}
 }

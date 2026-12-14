@@ -2664,6 +2664,25 @@
         </div>
       </div>
 
+      <div
+        v-if="form.platform === 'openai' && (accountCategory === 'oauth-based' || accountCategory === 'apikey')"
+        class="components-account-create-account-modal__panel-30"
+      >
+        <div class="components-account-create-account-modal__panel-61">
+          <div class="components-account-create-account-modal__panel-16">
+            <label class="components-account-create-account-modal__label input-label" for="create-strict-mode-toggle">{{ t('admin.accounts.openai.strictMode') }}</label>
+            <p class="components-account-create-account-modal__panel-18">
+              {{ t('admin.accounts.openai.strictModeDesc') }}
+            </p>
+          </div>
+          <Toggle
+            id="create-strict-mode-toggle"
+            v-model="strictMode"
+            :aria-label="t('admin.accounts.openai.strictMode')"
+          />
+        </div>
+      </div>
+
       <!-- Codex 指纹收敛模式（仅 OpenAI OAuth） -->
       <div
         v-if="form.platform === 'openai' && accountCategory === 'oauth-based'"
@@ -3401,6 +3420,7 @@ const openaiOAuthResponsesWebSocketV2Mode = ref<OpenAIWSMode>(OPENAI_WS_MODE_OFF
 const openaiAPIKeyResponsesWebSocketV2Mode = ref<OpenAIWSMode>(OPENAI_WS_MODE_OFF)
 const codexCLIOnlyEnabled = ref(false)
 const codexCLIOnlyAppServerEnabled = ref(false)
+const strictMode = ref(false)
 type CodexFingerprintMode = 'off' | 'device' | 'session' | 'full'
 const codexFingerprintMode = ref<CodexFingerprintMode>('off')
 const codexFingerprintModeOptions = computed(() => [
@@ -4154,6 +4174,7 @@ const resetForm = () => {
   openaiAPIKeyResponsesWebSocketV2Mode.value = OPENAI_WS_MODE_OFF
   codexCLIOnlyEnabled.value = false
   codexCLIOnlyAppServerEnabled.value = false
+  strictMode.value = false
   codexFingerprintMode.value = 'off'
   anthropicPassthroughEnabled.value = false
   anthropicAPIKeyAuthScheme.value = 'x_api_key'
@@ -4251,6 +4272,11 @@ const buildOpenAIExtra = (base?: Record<string, unknown>): Record<string, unknow
     extra.codex_cli_only_allow_app_server = true
   } else {
     delete extra.codex_cli_only_allow_app_server
+  }
+  if (strictMode.value) {
+    extra.request_integrity_mode = 'enforce'
+  } else {
+    delete extra.request_integrity_mode
   }
   // 收敛是显式 opt-in：off 即默认值，不落键；device/session/full 必须显式写入，
   // 否则管理员的选择会被当成默认而丢失（#5610）。

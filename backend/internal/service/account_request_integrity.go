@@ -1,9 +1,10 @@
 package service
 
 import (
+	"log/slog"
+
 	infraerrors "github.com/AsukaCC/EasySub2api/internal/pkg/errors"
 	"github.com/gin-gonic/gin"
-	"log/slog"
 )
 
 const requestIntegrityModeKey = "request_integrity_mode"
@@ -46,7 +47,9 @@ func checkAccountRequestIntegrity(c *gin.Context, a *Account, original, forwarde
 	}
 	// Error text is produced by the validator and contains field names only;
 	// never record request bodies, credentials or conversation content here.
-	slog.Warn("account_request_integrity_difference", "account_id", a.ID, "mode", mode, "error", err.Error())
+	detail := infraerrors.FromError(err)
+	slog.Warn("account_request_integrity_difference", "account_id", a.ID, "mode", mode,
+		"reason", detail.Reason, "field", detail.Metadata["field"], "change", detail.Metadata["change"], "error", detail.Message)
 	if mode == "enforce" {
 		return err
 	}
