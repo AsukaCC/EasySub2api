@@ -296,6 +296,9 @@ func (s *OpenAIGatewayService) CreateLiveCall(
 		if model == "" {
 			model = "gpt-live"
 		}
+		if billingSnapshot != nil {
+			billingSnapshot.RatePlan = billingSnapshot.RatePlan.forMappedModel(model)
+		}
 		record := &LiveCallRecord{
 			CallID:                created.CallID,
 			CallHash:              hashLiveCallID(created.CallID),

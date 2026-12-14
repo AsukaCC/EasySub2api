@@ -396,7 +396,7 @@ func TestDynamicRateModelScope(t *testing.T) {
 		require.NotNil(t, cmd.DynamicRatePlan)
 		require.Len(t, cmd.DynamicRatePlan.Rules, 1)
 		require.Equal(t, tc.id, cmd.DynamicRatePlan.Rules[0].RuleID)
-		require.Equal(t, model.ID, plan.forRequestedModel("model-a").SelectedDynamicRuleID)
+		require.Equal(t, model.ID, plan.forMappedModel("model-a").SelectedDynamicRuleID)
 		require.Equal(t, tc.id, plan.SelectedDynamicRuleID)
 	}
 	offers, err := svc.ListActiveDynamicRateOffers(ctx, "user", ids, now)
@@ -411,33 +411,117 @@ func TestDynamicRateModelScope(t *testing.T) {
 	group.DynamicRateRules = []GroupDynamicRateRule{base, model, other}
 	plan, err := svc.ResolvePlan(ctx, "user", group, now)
 	require.NoError(t, err)
-	require.Equal(t, base.ID, plan.forRequestedModel(model.Model).SelectedDynamicRuleID)
+	require.Equal(t, base.ID, plan.forMappedModel(model.Model).SelectedDynamicRuleID)
 	group.DynamicRateRules = []GroupDynamicRateRule{other}
 	plan, err = svc.ResolvePlan(ctx, "user", group, now)
 	require.NoError(t, err)
-	require.Empty(t, plan.forRequestedModel(model.Model).DynamicCandidates)
-	require.Equal(t, 1.0, plan.forRequestedModel(model.Model).EffectiveMultiplier)
-	require.Equal(t, other.ID, plan.forRequestedModel(other.Model).SelectedDynamicRuleID)
+	require.Empty(t, plan.forMappedModel(model.Model).DynamicCandidates)
+	require.Equal(t, 1.0, plan.forMappedModel(model.Model).EffectiveMultiplier)
+	require.Equal(t, other.ID, plan.forMappedModel(other.Model).SelectedDynamicRuleID)
 }
 
 func TestDynamicRateModelAliasAndTurnSwitch(t *testing.T) {
 	now := time.Now()
 	rule := offerWindowRule(now.Add(-time.Hour), now.Add(time.Hour))
-	rule.Model = "public/alias"
+	rule.Model = "upstream"
 	group := offerTestGroup(rule)
 	group.Platform, group.Hydrated = PlatformOpenAI, true
 	levels := newOfferService(group, &offerLevelRepo{}, true)
-	ctx := WithCompositeRouteDecision(context.Background(), CompositeRouteDecision{Matched: true, PublicModel: rule.Model, UpstreamModel: "upstream"})
-	ranked, err := levels.rankGroupsForModel(ctx, "user", []string{group.ID}, now, PlatformOpenAI, "upstream")
-	require.NoError(t, err)
-	require.Len(t, ranked, 1)
-	require.Equal(t, rule.ID, ranked[0].Plan.SelectedDynamicRuleID)
+	ctx := WithCompositeRouteDecision(context.Background(), CompositeRouteDecision{Matched: true, PublicModel: "public/alias", UpstreamModel: rule.Model})
+	group.ModelForwarding = map[string]string{"group-alias": rule.Model}
+	for _, model := range []string{"upstream", "public/alias", "group-alias"} {
+		ranked, err := levels.rankGroupsForModel(ctx, "user", []string{group.ID}, now, PlatformOpenAI, model)
+		require.NoError(t, err)
+		require.Len(t, ranked, 1)
+		require.Equal(t, rule.ID, ranked[0].Plan.SelectedDynamicRuleID)
+	}
 	svc := &OpenAIGatewayService{userLevelService: levels}
 	key := &APIKey{UserID: "user", Group: group}
-	_, first, _, err := svc.RefreshWSTurnBilling(ctx, key, nil, rule.Model)
+	account := &Account{Platform: PlatformOpenAI, Credentials: map[string]any{
+		"model_mapping": map[string]any{"channel-model": rule.Model},
+	}}
+	_, first, _, err := svc.RefreshWSTurnBilling(ctx, key, &AccountSelectionResult{Account: account}, "channel-model")
 	require.NoError(t, err)
 	_, second, _, err := svc.RefreshWSTurnBilling(ctx, key, first, "different")
 	require.NoError(t, err)
 	require.Empty(t, second.RatePlan.SelectedDynamicRuleID)
 	require.Equal(t, rule.ID, first.RatePlan.SelectedDynamicRuleID)
+}
+
+func TestDynamicRateRecordUsageMatchesFinalMappedModel(t *testing.T) {
+	now := time.Now()
+	target := offerWindowRule(now.Add(-time.Hour), now.Add(time.Hour))
+	target.Model, target.PersonalQuotaAmount = "gpt-5.6-sol", 100
+	alias := target
+	alias.ID, alias.Model, alias.DiscountCoefficient = "old-alias-rule", "client-alias", .2
+	group := offerTestGroup(target)
+	group.Platform, group.Hydrated = PlatformOpenAI, true
+	group.DynamicRateRules = append(group.DynamicRateRules, alias)
+	group.ModelForwarding = map[string]string{"group-alias": target.Model}
+	levels := newOfferService(group, &offerLevelRepo{}, true)
+	plan, err := levels.ResolvePlan(context.Background(), "user", group, now)
+	require.NoError(t, err)
+	selected := plan.forMappedModel(alias.Model)
+	require.Equal(t, alias.ID, selected.SelectedDynamicRuleID)
+	_, _, quotaKey, _ := parseDynamicRateWindow(target)
+	for _, tc := range []struct{ name, original, channel, model, upstream string }{
+		{"direct", target.Model, target.Model, target.Model, target.Model},
+		{"mapped", alias.Model, "intermediate", "intermediate", target.Model},
+		{"channel fallback", alias.Model, target.Model, alias.Model, ""},
+		{"group fallback", "group-alias", "", "group-alias", ""},
+		{"account fallback", alias.Model, alias.Model, alias.Model, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			logs := &openAIRecordUsageLogRepoStub{}
+			bills := &openAIRecordUsageBillingRepoStub{result: &UsageBillingApplyResult{Applied: true}}
+			svc := newOpenAIRecordUsageServiceWithBillingRepoForTest(logs, bills, &openAIRecordUsageUserRepoStub{}, &openAIRecordUsageSubRepoStub{}, nil)
+			account := &Account{ID: "account", Platform: PlatformOpenAI, Credentials: map[string]any{"model_mapping": map[string]any{alias.Model: target.Model}}}
+			if tc.upstream != "" {
+				account.Credentials["model_mapping"].(map[string]any)[target.Model] = "never-map-twice"
+			}
+			err := svc.RecordUsage(context.Background(), &OpenAIRecordUsageInput{
+				Result:             &OpenAIForwardResult{RequestID: "request", Model: tc.model, UpstreamModel: tc.upstream, BillingModel: target.Model, Usage: OpenAIUsage{InputTokens: 1000, OutputTokens: 100}, Duration: time.Second},
+				ChannelUsageFields: ChannelUsageFields{OriginalModel: tc.original, ChannelMappedModel: tc.channel},
+				User:               &User{ID: "user"}, APIKey: &APIKey{ID: "key", GroupID: &group.ID, Group: group}, Account: account,
+				Selection: &AccountSelectionResult{RatePlan: selected, BillingGroup: group},
+			})
+			require.NoError(t, err)
+			require.NotNil(t, logs.lastLog)
+			require.Equal(t, tc.original, logs.lastLog.RequestedModel)
+			require.NotNil(t, bills.lastCmd)
+			require.NotNil(t, bills.lastCmd.DynamicRatePlan, "total cost %v, command %+v", logs.lastLog.TotalCost, bills.lastCmd)
+			require.Len(t, bills.lastCmd.DynamicRatePlan.Rules, 1)
+			rule := bills.lastCmd.DynamicRatePlan.Rules[0]
+			require.Equal(t, target.ID, rule.RuleID)
+			require.Equal(t, quotaKey, rule.QuotaKey)
+			require.Equal(t, target.DiscountCoefficient, rule.DiscountCoefficient)
+			require.Equal(t, alias.ID, selected.SelectedDynamicRuleID)
+		})
+	}
+}
+
+func TestDynamicRateGenericGatewayMatchesMappedModel(t *testing.T) {
+	now := time.Now()
+	base := offerWindowRule(now.Add(-time.Hour), now.Add(time.Hour))
+	target := base
+	target.ID, target.Model, target.DiscountCoefficient = "target", "claude-sonnet-4", .6
+	group := offerTestGroup(base)
+	group.Platform, group.Hydrated = PlatformAnthropic, true
+	group.DynamicRateRules = append(group.DynamicRateRules, target)
+	logs := &openAIRecordUsageLogRepoStub{}
+	bills := &openAIRecordUsageBillingRepoStub{result: &UsageBillingApplyResult{Applied: true}}
+	svc := newGatewayRecordUsageServiceWithBillingRepoForTest(logs, bills, &openAIRecordUsageUserRepoStub{}, &openAIRecordUsageSubRepoStub{})
+	svc.userLevelService = newOfferService(group, &offerLevelRepo{}, true)
+	for _, tc := range []struct{ upstream, rule string }{{target.Model, target.ID}, {"claude-opus-4", base.ID}} {
+		err := svc.RecordUsage(context.Background(), &RecordUsageInput{
+			Result:             &ForwardResult{RequestID: tc.rule, Model: target.Model, UpstreamModel: tc.upstream, Usage: ClaudeUsage{InputTokens: 1000, OutputTokens: 100}, Duration: time.Second},
+			ChannelUsageFields: ChannelUsageFields{OriginalModel: "client-alias", ChannelMappedModel: target.Model},
+			User:               &User{ID: "user"}, APIKey: &APIKey{ID: "key", GroupID: &group.ID, Group: group}, Account: &Account{ID: "account", Platform: PlatformAnthropic},
+		})
+		require.NoError(t, err)
+		require.NotNil(t, bills.lastCmd)
+		require.NotNil(t, bills.lastCmd.DynamicRatePlan)
+		require.Len(t, bills.lastCmd.DynamicRatePlan.Rules, 1)
+		require.Equal(t, tc.rule, bills.lastCmd.DynamicRatePlan.Rules[0].RuleID)
+	}
 }

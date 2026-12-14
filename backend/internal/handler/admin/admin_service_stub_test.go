@@ -308,6 +308,10 @@ func (s *stubAdminService) GetGroup(ctx context.Context, id string) (*service.Gr
 	return &group, nil
 }
 
+func (s *stubAdminService) GetGroupDynamicRateModelCandidates(ctx context.Context, id string) ([]string, error) {
+	return []string{"mapped-model"}, nil
+}
+
 func (s *stubAdminService) GetGroupModelsListCandidates(ctx context.Context, id string, platform string) ([]string, error) {
 	if platform == service.PlatformOpenAI {
 		return []string{"gpt-5.5", "gpt-5.4"}, nil

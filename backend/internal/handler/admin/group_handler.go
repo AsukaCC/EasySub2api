@@ -533,11 +533,13 @@ func (h *GroupHandler) GetModelsListCandidatesForCreate(c *gin.Context) {
 }
 
 func (h *GroupHandler) getModelsListCandidates(c *gin.Context, currentGroupID string) {
-	models, err := h.adminService.GetGroupModelsListCandidates(
-		c.Request.Context(),
-		currentGroupID,
-		c.Query("platform"),
-	)
+	var models []string
+	var err error
+	if currentGroupID != "" && c.Query("purpose") == "dynamic_rate" {
+		models, err = h.adminService.GetGroupDynamicRateModelCandidates(c.Request.Context(), currentGroupID)
+	} else {
+		models, err = h.adminService.GetGroupModelsListCandidates(c.Request.Context(), currentGroupID, c.Query("platform"))
+	}
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return

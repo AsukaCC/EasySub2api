@@ -943,7 +943,7 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 	if input.OriginalModel != "" {
 		requestedModel = input.OriginalModel
 	}
-	ratePlan = ratePlan.forRequestedModel(requestedModel)
+	ratePlan = ratePlan.forUsageModel(apiKeyGroup(apiKey), account, requestedModel, input.ChannelMappedModel, result.Model, result.UpstreamModel)
 
 	// 静态费率基数：分组倍率 × 当前等级阶梯倍率。
 	multiplier := 1.0

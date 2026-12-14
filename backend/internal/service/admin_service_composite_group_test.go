@@ -159,14 +159,14 @@ func TestAdminService_CompositeModelsListCandidatesIncludeConcreteAccountMapping
 	accountRepo := &accountRepoStubForCompositeModelsList{
 		accounts: []Account{
 			{
-				ID: "1",
+				ID:       "1",
 				Platform: PlatformOpenAI,
 				Credentials: map[string]any{
 					"model_mapping": map[string]any{"gpt-custom": "gpt-5"},
 				},
 			},
 			{
-				ID: "2",
+				ID:       "2",
 				Platform: PlatformGemini,
 				Credentials: map[string]any{
 					"model_mapping": map[string]any{"gemini-custom": "gemini-2.5-flash"},
@@ -186,6 +186,42 @@ func TestAdminService_CompositeModelsListCandidatesIncludeConcreteAccountMapping
 	require.NoError(t, err)
 	require.Contains(t, candidates, "gpt-custom")
 	require.Contains(t, candidates, "gemini-custom")
-	require.Contains(t, candidates, "gpt-5.5")
-	require.Contains(t, candidates, "gemini-2.5-flash")
+	require.Subset(t, candidates, defaultModelsListCandidateIDs(PlatformOpenAI))
+	// Custom public catalogs include mapping sources, independently of the rate dropdown.
+	targets, err := svc.GetGroupDynamicRateModelCandidates(context.Background(), "99")
+	require.NoError(t, err)
+	require.Contains(t, targets, "gpt-5")
+	require.Contains(t, targets, "gemini-2.5-flash")
+	require.NotContains(t, targets, "gpt-custom")
+	require.NotContains(t, targets, "gemini-custom")
+}
+
+type dynamicRateTestChannel struct{ channelCacheInvalidatorSpy }
+
+func (*dynamicRateTestChannel) GetChannelForGroup(context.Context, string) (*Channel, error) {
+	return &Channel{ModelMapping: map[string]map[string]string{PlatformOpenAI: {"channel-*": "channel-target"}}}, nil
+}
+
+func TestDynamicRateModelsListCandidatesOnlyIncludeTargets(t *testing.T) {
+	group := &Group{ID: "99", Platform: PlatformComposite,
+		ModelForwarding:  map[string]string{"group-alias": "intermediate", "test-*": "custom-target"},
+		ModelsListConfig: GroupModelsListConfig{Models: []string{"public", "CHANNEL-alias", "group-alias", "test-alias", "account-alias", "gpt-5.5", "self", "prefix-*"}},
+		ModelRouting:     map[string][]string{"route-alias": {"1"}},
+		ModelPricing:     []ChannelModelPricing{{Models: []string{"price-alias", "custom-price"}}},
+	}
+	svc := &adminServiceImpl{groupRepo: &groupRepoStubForAdmin{getByIDByID: map[string]*Group{"99": group}},
+		channelCacheInvalidator: &dynamicRateTestChannel{},
+		compositeRouteRepo:      compositeRouteRepoStub{routes: []CompositeModelRoute{{GroupID: "99", Enabled: true, PublicModel: "public", UpstreamModel: "composite-target"}}},
+		accountRepo: &accountRepoStubForCompositeModelsList{accounts: []Account{{Platform: PlatformOpenAI, Credentials: map[string]any{
+			"model_mapping":    map[string]any{"gpt-5.5": "account-target", "intermediate": "account-target", "self": "self", "price-*": "account-target", "account-alias": "account-target"},
+			"model_forwarding": map[string]any{"route-alias": "forward-target"},
+		}}}}}
+	models, err := svc.GetGroupDynamicRateModelCandidates(context.Background(), "99")
+	require.NoError(t, err)
+	for _, model := range []string{"public", "CHANNEL-alias", "group-alias", "intermediate", "test-alias", "account-alias", "gpt-5.5", "route-alias", "price-alias", "prefix-*"} {
+		require.NotContains(t, models, model)
+	}
+	for _, model := range []string{"custom-target", "channel-target", "account-target", "custom-price", "forward-target", "composite-target", "self"} {
+		require.Contains(t, models, model)
+	}
 }

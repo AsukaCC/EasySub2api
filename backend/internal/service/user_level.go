@@ -164,7 +164,7 @@ type UserRatePlan struct {
 	GroupRuleMultiplier     *float64               `json:"group_rule_multiplier,omitempty"`
 	EffectiveBaseMultiplier float64                `json:"effective_base_multiplier"`
 	EffectiveSource         string                 `json:"effective_source"`
-	// Frozen eligible rules by public model. Only populated for groups with
+	// Frozen eligible rules by upstream model. Only populated for groups with
 	// model-specific discounts. Never expose other models in the selected plan.
 	byModel map[string][]DynamicRateCandidate
 	// NonDynamicMultiplier is the fallback for points outside a discount.
@@ -663,13 +663,47 @@ func (plan *UserRatePlan) selectDynamicModel(model string) {
 }
 
 // Do not mutate a selection shared with other turns or asynchronous billing.
-func (plan *UserRatePlan) forRequestedModel(model string) *UserRatePlan {
+func (plan *UserRatePlan) forMappedModel(model string) *UserRatePlan {
 	if plan == nil || plan.byModel == nil {
 		return plan
 	}
 	copy := *plan
 	copy.selectDynamicModel(model)
 	return &copy
+}
+
+// Use the final sent model whenever available. Re-applying account mapping to
+// it could turn a one-hop A -> B into A -> B -> C. Older forwarders sometimes
+// only report the model handed to the account or the original request.
+func (plan *UserRatePlan) forUsageModel(group *Group, account *Account, original, channel, forwarded, upstream string) *UserRatePlan {
+	if plan == nil || plan.byModel == nil {
+		return plan
+	}
+	if target := strings.TrimSpace(upstream); target != "" {
+		return plan.forMappedModel(target)
+	}
+	model := strings.TrimSpace(forwarded)
+	if model == "" || model == original {
+		model = strings.TrimSpace(channel)
+		if model == "" || model == original {
+			model, _ = group.ResolveForwardedModel(original)
+		}
+	}
+	return plan.forAccountModel(account, model)
+}
+
+func (plan *UserRatePlan) forAccountModel(account *Account, model string) *UserRatePlan {
+	if plan == nil || plan.byModel == nil {
+		return plan
+	}
+	if account != nil && model != "" {
+		if account.IsOpenAI() {
+			model = resolveOpenAIAccountUpstreamModelForRequest(account, model, false)
+		} else {
+			model = account.GetMappedModel(model)
+		}
+	}
+	return plan.forMappedModel(model)
 }
 
 type rateCandidate struct {
@@ -800,8 +834,10 @@ func (s *UserLevelService) RankGroups(ctx context.Context, userID string, groupI
 }
 
 func (s *UserLevelService) rankGroupsForModel(ctx context.Context, userID string, groupIDs []string, at time.Time, platform, requestedModel string) ([]RankedUserGroup, error) {
-	if public, ok := RequestedPublicModelFromContext(ctx); ok {
-		requestedModel = public
+	if public, ok := RequestedPublicModelFromContext(ctx); ok && requestedModel == public {
+		if target, resolved := ResolvedUpstreamModelFromContext(ctx); resolved {
+			requestedModel = target
+		}
 	}
 	if s == nil || s.groupRepo == nil || strings.TrimSpace(userID) == "" {
 		return nil, nil
@@ -847,7 +883,8 @@ func (s *UserLevelService) rankGroupsForModel(ctx context.Context, userID string
 			return nil, planErr
 		}
 		if plan.byModel != nil {
-			plan.selectDynamicModel(requestedModel)
+			model, _ := group.ResolveForwardedModel(requestedModel)
+			plan.selectDynamicModel(model)
 		}
 		ranked = append(ranked, RankedUserGroup{Group: group, Subscription: subscription, Plan: plan})
 	}

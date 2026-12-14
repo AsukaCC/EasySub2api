@@ -167,6 +167,7 @@ func TestUserHandlerBindAuthIdentityMapsRequest(t *testing.T) {
 
 func TestGroupHandlerEndpoints(t *testing.T) {
 	router, _ := setupAdminRouter()
+	const groupPath = "/api/v1/admin/groups/00000000-0000-4000-8000-000000000002"
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/groups", nil)
@@ -179,18 +180,18 @@ func TestGroupHandlerEndpoints(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code)
 
 	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/admin/groups/2", nil)
+	req = httptest.NewRequest(http.MethodGet, groupPath, nil)
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
 
 	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/admin/groups/0/models-list-candidates?platform=openai", nil)
+	req = httptest.NewRequest(http.MethodGet, groupPath+"/models-list-candidates?platform=openai", nil)
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Contains(t, rec.Body.String(), "gpt-5.5")
 
 	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/admin/groups/2/composite-routes", nil)
+	req = httptest.NewRequest(http.MethodGet, groupPath+"/composite-routes", nil)
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Contains(t, rec.Body.String(), "openrouter/gpt-5")
@@ -204,7 +205,7 @@ func TestGroupHandlerEndpoints(t *testing.T) {
 		"enabled":         true,
 	})
 	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/api/v1/admin/groups/2/composite-routes", bytes.NewReader(body))
+	req = httptest.NewRequest(http.MethodPost, groupPath+"/composite-routes", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusCreated, rec.Code)
@@ -218,21 +219,21 @@ func TestGroupHandlerEndpoints(t *testing.T) {
 		"enabled":         true,
 	})
 	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPut, "/api/v1/admin/groups/2/composite-routes/1", bytes.NewReader(body))
+	req = httptest.NewRequest(http.MethodPut, groupPath+"/composite-routes/00000000-0000-4000-8000-000000000001", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
 
 	body, _ = json.Marshal(map[string]any{"model": "gpt-5", "endpoint": "responses"})
 	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/api/v1/admin/groups/2/composite-routes/preview", bytes.NewReader(body))
+	req = httptest.NewRequest(http.MethodPost, groupPath+"/composite-routes/preview", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Contains(t, rec.Body.String(), `"source":"detector"`)
 
 	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodDelete, "/api/v1/admin/groups/2/composite-routes/1", nil)
+	req = httptest.NewRequest(http.MethodDelete, groupPath+"/composite-routes/00000000-0000-4000-8000-000000000001", nil)
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
 
@@ -245,23 +246,23 @@ func TestGroupHandlerEndpoints(t *testing.T) {
 
 	body, _ = json.Marshal(map[string]any{"name": "update"})
 	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPut, "/api/v1/admin/groups/2", bytes.NewReader(body))
+	req = httptest.NewRequest(http.MethodPut, groupPath, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
 
 	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodDelete, "/api/v1/admin/groups/2", nil)
+	req = httptest.NewRequest(http.MethodDelete, groupPath, nil)
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
 
 	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/admin/groups/2/stats", nil)
+	req = httptest.NewRequest(http.MethodGet, groupPath+"/stats", nil)
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
 
 	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/admin/groups/2/api-keys", nil)
+	req = httptest.NewRequest(http.MethodGet, groupPath+"/api-keys", nil)
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
 }
@@ -370,4 +371,14 @@ func TestRedeemHandlerEndpoints(t *testing.T) {
 	req = httptest.NewRequest(http.MethodGet, "/api/v1/admin/redeem-codes/5/stats", nil)
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
+}
+
+func TestDynamicRateModelsListCandidates(t *testing.T) {
+	router, _ := setupAdminRouter()
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/groups/00000000-0000-4000-8000-000000000002/models-list-candidates?platform=openai&purpose=dynamic_rate", nil)
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Contains(t, rec.Body.String(), "mapped-model")
+	require.NotContains(t, rec.Body.String(), "gpt-5.5")
 }

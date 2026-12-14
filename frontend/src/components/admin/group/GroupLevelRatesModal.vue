@@ -37,6 +37,9 @@
             <label class="level-rates-modal__rule-field level-rates-modal__rule-field--metric">
               <span>{{ t('admin.groups.levelRates.model') }}</span>
               <select v-model="rule.model" class="input" :title="rule.model || t('admin.groups.levelRates.allModels')">
+                <option v-if="rule.model && !modelOptions.includes(rule.model)" :value="rule.model" disabled hidden>
+                  {{ modelsLoaded ? t('admin.groups.levelRates.reselectModel', { model: rule.model }) : rule.model }}
+                </option>
                 <option value="">{{ t('admin.groups.levelRates.allModels') }}</option>
                 <option v-for="model in modelOptions" :key="model" :value="model">{{ model }}</option>
               </select>
@@ -99,18 +102,8 @@ const appStore = useAppStore()
 const rules = ref<GroupDynamicRateRule[]>([])
 const candidates = ref<string[]>([])
 const modelsFailed = ref(false)
-const modelOptions = computed(() => {
-  const group = props.group
-  const models = [
-    ...(group?.models_list_config?.models ?? []),
-    ...Object.keys(group?.model_forwarding ?? {}),
-    ...Object.keys(group?.model_routing ?? {}),
-    ...(group?.model_pricing ?? []).flatMap(price => price.models ?? []),
-    ...candidates.value,
-    ...(group?.dynamic_rate_rules ?? []).map(rule => rule.model ?? '')
-  ]
-  return [...new Set(models.map(model => model.trim()).filter(model => model && !model.includes('*')))]
-})
+const modelsLoaded = ref(false)
+const modelOptions = computed(() => [...new Set(candidates.value.map(model => model.trim()).filter(model => model && !model.includes('*')))])
 const saving = ref(false)
 const nowTick = ref(Date.now())
 let statusTimer: number | undefined
@@ -146,22 +139,21 @@ watch(() => [props.show, props.group] as const, async ([show, group], _, onClean
   stopRefresh()
   candidates.value = []
   modelsFailed.value = false
+  modelsLoaded.value = false
   if (!show || !group) return
   rules.value = (group.dynamic_rate_rules || []).map(cloneRule)
   nowTick.value = Date.now()
   startStatusRefresh()
   let stale = false
   onCleanup(() => { stale = true })
-  const [models, routes] = await Promise.allSettled([
-    adminAPI.groups.getModelsListCandidates(group.id, group.platform),
-    group.platform === 'composite' ? adminAPI.groups.listCompositeRoutes(group.id) : Promise.resolve([])
-  ])
-  if (stale) return
-  modelsFailed.value = models.status === 'rejected' || routes.status === 'rejected'
-  candidates.value = [
-    ...(models.status === 'fulfilled' ? models.value : []),
-    ...(routes.status === 'fulfilled' ? routes.value.filter(r => r.enabled && r.match_type === 'exact').map(r => r.public_model) : [])
-  ]
+  try {
+    const models = await adminAPI.groups.getModelsListCandidates(group.id, group.platform, 'dynamic_rate')
+    if (stale) return
+    candidates.value = models
+    modelsLoaded.value = true
+  } catch {
+    if (!stale) modelsFailed.value = true
+  }
 }, { immediate: true })
 
 onUnmounted(stopRefresh)

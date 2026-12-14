@@ -43,6 +43,7 @@ type AdminService interface {
 	GetGroup(ctx context.Context, id string) (*Group, error)
 	GetGroupStats(ctx context.Context, id string) (*AdminGroupStats, error)
 	GetGroupModelsListCandidates(ctx context.Context, id string, platform string) ([]string, error)
+	GetGroupDynamicRateModelCandidates(ctx context.Context, id string) ([]string, error)
 	CreateGroup(ctx context.Context, input *CreateGroupInput) (*Group, error)
 	// DuplicateGroup creates an inactive independent copy of a group's configuration
 	// and account bindings while preserving each binding's priority.

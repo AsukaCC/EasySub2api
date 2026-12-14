@@ -11,7 +11,7 @@ vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 function mountModal() {
   const rule = { id: 'a', name: 'Morning', enabled: true, start_at: '2026-12-01T00:00:00Z', end_at: '2026-12-31T00:00:00Z', discount_coefficient: 0.8, activation_spend: 0 }
   return mount(GroupLevelRatesModal, {
-    props: { show: true, group: { id: 'group', platform: 'openai', dynamic_rate_rules: [rule, { ...rule, id: 'b', model: 'old-alias', apply_user_multiplier: true }] } as AdminGroup },
+    props: { show: true, group: { id: 'group', platform: 'openai', model_forwarding: { 'old-alias': 'model-a' }, models_list_config: { enabled: true, models: ['old-alias'] }, dynamic_rate_rules: [rule, { ...rule, id: 'b', model: 'old-alias', apply_user_multiplier: true }] } as AdminGroup },
     global: { stubs: { BaseDialog: { template: '<div><slot/><slot name="footer"/></div>' }, PlatformIcon: true, Icon: true, DateTimePicker: true } },
   })
 }
@@ -40,12 +40,14 @@ describe('GroupLevelRatesModal user multiplier', () => {
 
 
 describe('GroupLevelRatesModal model scope', () => {
-  it('deduplicates models, keeps saved aliases and saves independent selections', async () => {
+  it('only offers mapped targets, preserves old selections and saves independent changes', async () => {
     const wrapper = mountModal()
     await flushPromises()
-    expect(adminAPI.groups.getModelsListCandidates).toHaveBeenCalledWith('group', 'openai')
+    expect(adminAPI.groups.getModelsListCandidates).toHaveBeenCalledWith('group', 'openai', 'dynamic_rate')
     const [first, second] = wrapper.findAll('select')
-    expect(first!.findAll('option').map(option => option.element.value)).toEqual(['', 'model-a', 'model-b', 'old-alias'])
+    expect(first!.findAll('option').map(option => option.element.value)).toEqual(['', 'model-a', 'model-b'])
+    expect(second!.get('option[hidden][disabled]').text()).toContain('reselectModel')
+    expect(second!.findAll('option:not([hidden])').map(option => option.element.value)).toEqual(['', 'model-a', 'model-b'])
     await first!.setValue('model-b')
     await second!.setValue('')
     await wrapper.get('.btn-primary').trigger('click')

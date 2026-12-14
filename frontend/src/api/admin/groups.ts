@@ -146,14 +146,15 @@ export async function getDynamicRateUsage(id: string): Promise<DynamicRateUsageS
  */
 export async function getModelsListCandidates(
   id: string | null,
-  platform?: GroupPlatform
+  platform?: GroupPlatform,
+  purpose?: 'dynamic_rate'
 ): Promise<string[]> {
   const { data } = await apiClient.get<{ models: string[] }>(
     id
       ? `/admin/groups/${id}/models-list-candidates`
       : '/admin/groups/models-list-candidates',
     {
-      params: platform ? { platform } : undefined
+      params: purpose ? { platform, purpose } : platform ? { platform } : undefined
     }
   )
   return data.models || []
