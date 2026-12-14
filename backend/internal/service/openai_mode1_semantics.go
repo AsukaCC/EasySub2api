@@ -202,7 +202,8 @@ func reconcileCodexInput(before, after map[string]any) error {
 				if declarations[id] != actual {
 					continue
 				}
-			} else if actual != normalizeCodexCallID(id) && !(len(id) > codexCallIDMaxLength && actual == compactCodexCallID(id)) {
+			} else if actual != normalizeCodexCallID(id) &&
+				(len(id) <= codexCallIDMaxLength || actual != compactCodexCallID(id)) {
 				continue
 			}
 		}
