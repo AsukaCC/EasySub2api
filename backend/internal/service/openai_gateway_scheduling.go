@@ -988,7 +988,7 @@ func (s *OpenAIGatewayService) SelectAccountWithLoadAwareness(ctx context.Contex
 		if !ok {
 			pricingAt = time.Now()
 		}
-		ranked, rankErr := s.userLevelService.RankGroups(ctx, userID, groupIDs, pricingAt, PlatformOpenAI)
+		ranked, rankErr := s.userLevelService.rankGroupsForModel(ctx, userID, groupIDs, pricingAt, PlatformOpenAI, requestedModel)
 		if rankErr != nil {
 			return nil, ErrUserLevelRulesUnavailable
 		}

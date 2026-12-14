@@ -190,3 +190,16 @@ func TestGetDynamicRateUsageSummaryReportsPersonalQuotaAndStates(t *testing.T) {
 	require.Nil(t, result[1].SharedRemainingAmount)
 	require.Equal(t, DynamicRateStatusLegacy, result[2].Status)
 }
+
+func TestNormalizeDynamicRateRuleModel(t *testing.T) {
+	rule := absoluteRuleForTest("2026-09-01T02:00:00Z", "2026-09-01T04:00:00Z")
+	rule.Model = "  alias/model-A  "
+	rules, err := NormalizeDynamicRateRules([]GroupDynamicRateRule{rule})
+	require.NoError(t, err)
+	require.Equal(t, "alias/model-A", rules[0].Model)
+	for _, id := range []string{"*", "prefix-*", "first\nsecond", strings.Repeat("x", 513)} {
+		rule.Model = id
+		_, err := NormalizeDynamicRateRules([]GroupDynamicRateRule{rule})
+		require.Error(t, err)
+	}
+}

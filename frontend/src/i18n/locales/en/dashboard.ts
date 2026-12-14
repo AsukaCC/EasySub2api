@@ -60,6 +60,7 @@ export default {
       unread: '{count} unread',
     },
     dynamicRateOffer: {
+      groupDefault: 'Group default',
       title: 'Timed Discount',
       discount: '{percent}% off',
       discountDetail: 'Group rate × {coefficient} (user multiplier excluded)',

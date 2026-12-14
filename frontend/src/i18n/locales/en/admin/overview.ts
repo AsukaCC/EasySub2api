@@ -984,7 +984,10 @@ export default {
       rateLabel: 'rate',
       levelRates: {
         action: 'Time-window discounts', title: 'Time-window discounts',
-        hint: 'A coefficient of 1 means regular pricing. Overlapping offers use the lowest final rate for this user.',
+        hint: 'Eligible exact matches on the requested model take priority over the group default. The lowest final rate wins within each scope. A coefficient of 1 means regular pricing.',
+        model: 'Applies to',
+        allModels: 'All models in group',
+        modelsFailed: 'Some models could not be loaded. Saved selections are preserved. Reopen this dialog to retry.',
         applyUserMultiplier: 'Apply user multiplier',
         groupFormula: 'Group rate × discount coefficient',
         stackedFormula: 'Group rate × discount coefficient × user multiplier',

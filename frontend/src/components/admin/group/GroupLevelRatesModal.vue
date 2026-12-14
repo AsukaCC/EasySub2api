@@ -17,6 +17,7 @@
           <button type="button" class="btn btn-secondary btn-sm" @click="addRule"><Icon name="plus" size="sm" />{{ t('admin.groups.levelRates.addRule') }}</button>
         </div>
         <p class="level-rates-modal__quota-hint">{{ t('admin.groups.levelRates.independentQuotaHint') }}</p>
+        <p v-if="modelsFailed" class="level-rates-modal__legacy-hint" role="alert">{{ t('admin.groups.levelRates.modelsFailed') }}</p>
         <p v-if="hasLegacyRules" class="level-rates-modal__legacy-hint">{{ t('admin.groups.levelRates.legacyHint') }}</p>
         <p v-if="rules.length === 0" class="level-rates-modal__empty">{{ t('admin.groups.levelRates.noRules') }}</p>
         <div v-for="(rule, index) in rules" :key="rule.id" class="level-rates-modal__rule">
@@ -33,6 +34,13 @@
             <label class="level-rates-modal__rule-field level-rates-modal__rule-field--name"><span>{{ t('admin.groups.levelRates.name') }}</span><input v-model="rule.name" class="input" maxlength="100" /></label>
             <label class="level-rates-modal__rule-field level-rates-modal__rule-field--datetime"><span>{{ t('admin.groups.levelRates.startAt') }}</span><DateTimePicker :model-value="toLocalDateTimeInput(rule.start_at)" class="input" type="datetime-local" step="1" @update:model-value="updateDateTime(rule, 'start_at', $event)" /></label>
             <label class="level-rates-modal__rule-field level-rates-modal__rule-field--datetime"><span>{{ t('admin.groups.levelRates.endAt') }}</span><DateTimePicker :model-value="toLocalDateTimeInput(rule.end_at)" class="input" type="datetime-local" step="1" @update:model-value="updateDateTime(rule, 'end_at', $event)" /></label>
+            <label class="level-rates-modal__rule-field level-rates-modal__rule-field--metric">
+              <span>{{ t('admin.groups.levelRates.model') }}</span>
+              <select v-model="rule.model" class="input" :title="rule.model || t('admin.groups.levelRates.allModels')">
+                <option value="">{{ t('admin.groups.levelRates.allModels') }}</option>
+                <option v-for="model in modelOptions" :key="model" :value="model">{{ model }}</option>
+              </select>
+            </label>
             <label class="level-rates-modal__rule-field level-rates-modal__rule-field--metric"><span>{{ t('admin.groups.levelRates.discountCoefficient') }}</span><input v-model.number="rule.discount_coefficient" class="input" type="number" min="0.01" max="1" step="0.01" /></label>
             <label class="level-rates-modal__rule-field level-rates-modal__rule-field--metric"><span>{{ t('admin.groups.levelRates.activationSpend') }}</span><input v-model.number="rule.activation_spend" class="input" type="number" min="0" step="0.01" /></label>
             <label class="level-rates-modal__rule-field level-rates-modal__rule-field--metric"><span>{{ t('admin.groups.levelRates.personalQuotaAmount') }}</span><input v-model.number="rule.personal_quota_amount" class="input" type="number" min="0" step="0.01" /></label>
@@ -89,6 +97,20 @@ const emit = defineEmits<{ (event: 'close'): void; (event: 'success'): void }>()
 const { t } = useI18n()
 const appStore = useAppStore()
 const rules = ref<GroupDynamicRateRule[]>([])
+const candidates = ref<string[]>([])
+const modelsFailed = ref(false)
+const modelOptions = computed(() => {
+  const group = props.group
+  const models = [
+    ...(group?.models_list_config?.models ?? []),
+    ...Object.keys(group?.model_forwarding ?? {}),
+    ...Object.keys(group?.model_routing ?? {}),
+    ...(group?.model_pricing ?? []).flatMap(price => price.models ?? []),
+    ...candidates.value,
+    ...(group?.dynamic_rate_rules ?? []).map(rule => rule.model ?? '')
+  ]
+  return [...new Set(models.map(model => model.trim()).filter(model => model && !model.includes('*')))]
+})
 const saving = ref(false)
 const nowTick = ref(Date.now())
 let statusTimer: number | undefined
@@ -97,6 +119,7 @@ const hasLegacyRules = computed(() => rules.value.some((rule) => isLegacyDynamic
 function cloneRule(rule: GroupDynamicRateRule): GroupDynamicRateRule {
   return {
     ...rule,
+    model: rule.model?.trim() || '',
     apply_user_multiplier: rule.apply_user_multiplier === true,
     start_at: rule.start_at || '',
     end_at: rule.end_at || '',
@@ -119,12 +142,26 @@ function startStatusRefresh() {
   statusTimer = window.setInterval(() => { nowTick.value = Date.now() }, 1_000)
 }
 
-watch(() => [props.show, props.group] as const, ([show, group]) => {
+watch(() => [props.show, props.group] as const, async ([show, group], _, onCleanup) => {
   stopRefresh()
+  candidates.value = []
+  modelsFailed.value = false
   if (!show || !group) return
   rules.value = (group.dynamic_rate_rules || []).map(cloneRule)
   nowTick.value = Date.now()
   startStatusRefresh()
+  let stale = false
+  onCleanup(() => { stale = true })
+  const [models, routes] = await Promise.allSettled([
+    adminAPI.groups.getModelsListCandidates(group.id, group.platform),
+    group.platform === 'composite' ? adminAPI.groups.listCompositeRoutes(group.id) : Promise.resolve([])
+  ])
+  if (stale) return
+  modelsFailed.value = models.status === 'rejected' || routes.status === 'rejected'
+  candidates.value = [
+    ...(models.status === 'fulfilled' ? models.value : []),
+    ...(routes.status === 'fulfilled' ? routes.value.filter(r => r.enabled && r.match_type === 'exact').map(r => r.public_model) : [])
+  ]
 }, { immediate: true })
 
 onUnmounted(stopRefresh)
@@ -135,6 +172,7 @@ function addRule() {
     id,
     name: '',
     enabled: true,
+    model: '',
     apply_user_multiplier: false,
     start_at: '',
     end_at: '',

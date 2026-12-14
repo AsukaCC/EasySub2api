@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -102,6 +103,7 @@ type UserLevelRepository interface {
 }
 
 type DynamicRateCandidate struct {
+	Model               string  `json:"model,omitempty"`
 	ApplyUserMultiplier bool    `json:"apply_user_multiplier"`
 	RuleID              string  `json:"rule_id"`
 	RuleName            string  `json:"rule_name"`
@@ -125,6 +127,7 @@ const (
 )
 
 type DynamicRateUsageSummary struct {
+	Model               string  `json:"model,omitempty"`
 	RuleID              string  `json:"rule_id"`
 	RuleName            string  `json:"rule_name"`
 	StartAt             string  `json:"start_at"`
@@ -161,9 +164,10 @@ type UserRatePlan struct {
 	GroupRuleMultiplier     *float64               `json:"group_rule_multiplier,omitempty"`
 	EffectiveBaseMultiplier float64                `json:"effective_base_multiplier"`
 	EffectiveSource         string                 `json:"effective_source"`
-	// NonDynamicMultiplier is the baseline a dynamic rule must beat. It keeps
-	// a more expensive dynamic rule from consuming quota when a user-level or
-	// static group candidate is already cheaper.
+	// Frozen eligible rules by public model. Only populated for groups with
+	// model-specific discounts. Never expose other models in the selected plan.
+	byModel map[string][]DynamicRateCandidate
+	// NonDynamicMultiplier is the fallback for points outside a discount.
 	NonDynamicMultiplier float64 `json:"non_dynamic_multiplier"`
 }
 
@@ -193,6 +197,7 @@ func userRatePlanFromContext(ctx context.Context, groupID string) *UserRatePlan 
 
 // DynamicRateOffer exposes an active window and the caller's participation conditions.
 type DynamicRateOffer struct {
+	Model               string    `json:"model,omitempty"`
 	ApplyUserMultiplier bool      `json:"apply_user_multiplier"`
 	DiscountCoefficient float64   `json:"discount_coefficient"`
 	GroupID             string    `json:"group_id"`
@@ -592,7 +597,7 @@ func (s *UserLevelService) resolveGroupPlan(ctx context.Context, userID string, 
 		}
 		keys = append(keys, DynamicRateUsageKey{RuleID: rule.ID, QuotaKey: quotaKey})
 		candidates = append(candidates, DynamicRateCandidate{
-			RuleID: rule.ID, RuleName: rule.Name, StartAt: rule.StartAt, EndAt: rule.EndAt,
+			Model: rule.Model, RuleID: rule.ID, RuleName: rule.Name, StartAt: rule.StartAt, EndAt: rule.EndAt,
 			QuotaKey: quotaKey, Multiplier: coefficient, DiscountCoefficient: coefficient, ApplyUserMultiplier: rule.ApplyUserMultiplier,
 			PersonalQuotaAmount: dynamicRatePersonalQuotaAmount(rule),
 		})
@@ -613,28 +618,58 @@ func (s *UserLevelService) resolveGroupPlan(ctx context.Context, userID string, 
 		}
 		candidates = filtered
 	}
-	selectedRuleID := ""
-	effectiveMultiplier := selectedBase
-	if len(candidates) > 0 {
-		sort.SliceStable(candidates, func(i, j int) bool {
-			left := dynamicUserRate(candidates[i].DiscountCoefficient, candidates[i].ApplyUserMultiplier, userMultiplier)
-			right := dynamicUserRate(candidates[j].DiscountCoefficient, candidates[j].ApplyUserMultiplier, userMultiplier)
-			if left != right {
-				return left < right
-			}
-			return candidates[i].RuleID < candidates[j].RuleID
-		})
-		selectedRuleID = candidates[0].RuleID
-		winner := candidates[0]
-		effectiveMultiplier = groupMultiplier * dynamicUserRate(winner.DiscountCoefficient, winner.ApplyUserMultiplier, userMultiplier)
-	}
-	return UserRatePlan{
+	// Start with the lowest effective price within each model scope.
+	sort.SliceStable(candidates, func(i, j int) bool {
+		left := dynamicUserRate(candidates[i].DiscountCoefficient, candidates[i].ApplyUserMultiplier, userMultiplier)
+		right := dynamicUserRate(candidates[j].DiscountCoefficient, candidates[j].ApplyUserMultiplier, userMultiplier)
+		if left != right {
+			return left < right
+		}
+		return candidates[i].RuleID < candidates[j].RuleID
+	})
+	plan := UserRatePlan{
 		GroupID: group.ID, UserLevel: profile.Level, Usage7d: profile.Usage7d,
-		BaseMultiplier: selectedBase, RateMultiplier: selectedBase, PeakMultiplier: 1, EffectiveMultiplier: effectiveMultiplier,
-		Source: "group_times_level", DynamicCandidates: candidates, SelectedDynamicRuleID: selectedRuleID,
-		UserLevelMultiplier: userLevelFloatPtr(userMultiplier), UserRateMultiplier: nil, GroupRuleMultiplier: userLevelFloatPtr(groupMultiplier),
+		BaseMultiplier: selectedBase, RateMultiplier: selectedBase, PeakMultiplier: 1, EffectiveMultiplier: selectedBase,
+		Source: "group_times_level", DynamicCandidates: candidates,
+		UserLevelMultiplier: userLevelFloatPtr(userMultiplier), GroupRuleMultiplier: userLevelFloatPtr(groupMultiplier),
 		EffectiveBaseMultiplier: selectedBase, EffectiveSource: "group_times_level", NonDynamicMultiplier: selectedBase,
-	}, nil
+	}
+	if slices.ContainsFunc(candidates, func(c DynamicRateCandidate) bool { return c.Model != "" }) {
+		plan.byModel = make(map[string][]DynamicRateCandidate)
+		for _, candidate := range candidates {
+			plan.byModel[candidate.Model] = append(plan.byModel[candidate.Model], candidate)
+		}
+	}
+	plan.selectDynamicModel("")
+	return plan, nil
+}
+
+// Only eligible exact matches override the group default. Keep the frozen
+// quota and price snapshot when routing maps an alias to an upstream model.
+func (plan *UserRatePlan) selectDynamicModel(model string) {
+	if plan.byModel != nil {
+		plan.DynamicCandidates = plan.byModel[strings.TrimSpace(model)]
+		if len(plan.DynamicCandidates) == 0 {
+			plan.DynamicCandidates = plan.byModel[""]
+		}
+	}
+	plan.SelectedDynamicRuleID = ""
+	plan.EffectiveMultiplier = plan.NonDynamicMultiplier
+	if len(plan.DynamicCandidates) > 0 {
+		winner := plan.DynamicCandidates[0]
+		plan.SelectedDynamicRuleID = winner.RuleID
+		plan.EffectiveMultiplier = *plan.GroupRuleMultiplier * dynamicUserRate(winner.DiscountCoefficient, winner.ApplyUserMultiplier, *plan.UserLevelMultiplier)
+	}
+}
+
+// Do not mutate a selection shared with other turns or asynchronous billing.
+func (plan *UserRatePlan) forRequestedModel(model string) *UserRatePlan {
+	if plan == nil || plan.byModel == nil {
+		return plan
+	}
+	copy := *plan
+	copy.selectDynamicModel(model)
+	return &copy
 }
 
 type rateCandidate struct {
@@ -720,7 +755,7 @@ func (s *UserLevelService) GetDynamicRateUsageSummary(ctx context.Context, group
 	for _, rule := range group.DynamicRateRules {
 		start, end, _, validWindow := parseDynamicRateWindow(rule)
 		summary := DynamicRateUsageSummary{
-			RuleID: rule.ID, RuleName: rule.Name, Status: dynamicRateRuleStatus(rule, at),
+			Model: rule.Model, RuleID: rule.ID, RuleName: rule.Name, Status: dynamicRateRuleStatus(rule, at),
 			DiscountCoefficient: func() float64 {
 				if rule.DiscountCoefficient > 0 {
 					return rule.DiscountCoefficient
@@ -761,6 +796,13 @@ func (s *UserLevelService) resolveGroupBaseMultiplier(ctx context.Context, userI
 }
 
 func (s *UserLevelService) RankGroups(ctx context.Context, userID string, groupIDs []string, at time.Time, platform string) ([]RankedUserGroup, error) {
+	return s.rankGroupsForModel(ctx, userID, groupIDs, at, platform, "")
+}
+
+func (s *UserLevelService) rankGroupsForModel(ctx context.Context, userID string, groupIDs []string, at time.Time, platform, requestedModel string) ([]RankedUserGroup, error) {
+	if public, ok := RequestedPublicModelFromContext(ctx); ok {
+		requestedModel = public
+	}
 	if s == nil || s.groupRepo == nil || strings.TrimSpace(userID) == "" {
 		return nil, nil
 	}
@@ -803,6 +845,9 @@ func (s *UserLevelService) RankGroups(ctx context.Context, userID string, groupI
 		plan, planErr := s.resolveGroupPlan(ctx, userID, group, profile, at)
 		if planErr != nil {
 			return nil, planErr
+		}
+		if plan.byModel != nil {
+			plan.selectDynamicModel(requestedModel)
 		}
 		ranked = append(ranked, RankedUserGroup{Group: group, Subscription: subscription, Plan: plan})
 	}
@@ -867,7 +912,7 @@ func (s *UserLevelService) ListActiveDynamicRateOffers(ctx context.Context, user
 			}
 			keys = append(keys, DynamicRateUsageKey{RuleID: rule.ID, QuotaKey: quotaKey})
 			candidates = append(candidates, DynamicRateOffer{
-				GroupID: group.ID, GroupName: group.Name, RuleID: rule.ID, RuleName: rule.Name,
+				GroupID: group.ID, GroupName: group.Name, Model: rule.Model, RuleID: rule.ID, RuleName: rule.Name,
 				StartAt: start, EndAt: end, DiscountCoefficient: coefficient, ApplyUserMultiplier: rule.ApplyUserMultiplier,
 				ActivationSpend: rule.ActivationSpend, Usage7d: profile.Usage7d,
 				PersonalQuotaAmount: dynamicRatePersonalQuotaAmount(rule),
@@ -913,8 +958,11 @@ func (s *UserLevelService) ListActiveDynamicRateOffers(ctx context.Context, user
 				candidate.Status = "quota_exhausted"
 			}
 		}
-		// Match billing's lowest eligible rate and rule-ID tie break.
+		// One offer per scope. The default appears first, followed by model IDs.
 		sort.SliceStable(candidates, func(i, j int) bool {
+			if candidates[i].Model != candidates[j].Model {
+				return candidates[i].Model < candidates[j].Model
+			}
 			iEligible, jEligible := candidates[i].Status == "participating", candidates[j].Status == "participating"
 			if iEligible != jEligible {
 				return iEligible
@@ -926,7 +974,11 @@ func (s *UserLevelService) ListActiveDynamicRateOffers(ctx context.Context, user
 			}
 			return candidates[i].RuleID < candidates[j].RuleID
 		})
-		offers = append(offers, candidates[0])
+		for i, candidate := range candidates {
+			if i == 0 || candidate.Model != candidates[i-1].Model {
+				offers = append(offers, candidate)
+			}
+		}
 	}
 	return offers, nil
 }

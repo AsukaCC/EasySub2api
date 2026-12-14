@@ -10,7 +10,7 @@ import (
 
 // RefreshWSTurnBilling retains the selected group and subscription while freezing
 // current prices and the user's rate plan for both admission and settlement.
-func (s *OpenAIGatewayService) RefreshWSTurnBilling(ctx context.Context, key *APIKey, selected *AccountSelectionResult) (context.Context, *AccountSelectionResult, time.Time, error) {
+func (s *OpenAIGatewayService) RefreshWSTurnBilling(ctx context.Context, key *APIKey, selected *AccountSelectionResult, requestedModel string) (context.Context, *AccountSelectionResult, time.Time, error) {
 	at := timezone.Now()
 	if key == nil || key.Group == nil {
 		return ctx, nil, at, fmt.Errorf("missing websocket billing identity")
@@ -39,7 +39,7 @@ func (s *OpenAIGatewayService) RefreshWSTurnBilling(ctx context.Context, key *AP
 	}
 	snapshot.BillingGroup = group
 	if plan, ok := s.ResolveUserRatePlan(ctx, key.UserID, group, at); ok {
-		snapshot.RatePlan = plan
+		snapshot.RatePlan = plan.forRequestedModel(requestedModel)
 	} else {
 		return ctx, nil, at, fmt.Errorf("websocket billing rate plan unavailable")
 	}

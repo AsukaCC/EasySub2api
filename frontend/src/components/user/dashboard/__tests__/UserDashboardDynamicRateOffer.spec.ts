@@ -81,6 +81,14 @@ describe('UserDashboardDynamicRateOffer', () => {
     expect(wrapper.text()).not.toContain('赠送积分按分组倍率 × 用户等级倍率扣除')
     wrapper.unmount()
   })
+  it('shows the group default and model offers while counting distinct groups', async () => {
+    mockedGetOffers.mockResolvedValue([sampleOffer(), sampleOffer({ rule_id: 'rule-2', model: 'model-a' })])
+    const wrapper = mountOffer()
+    await flushPromises()
+    expect(wrapper.findAll('.dynamic-rate-offer__model').map(item => item.text())).toEqual(['分组默认', 'model-a'])
+    expect(wrapper.get('.dynamic-rate-offer__count').text()).toBe('1 个分组')
+    wrapper.unmount()
+  })
   it('renders percent saved in English', async () => {
     mockedGetOffers.mockResolvedValue([sampleOffer({ discount_coefficient: 0.85 })])
     const wrapper = mountOffer('en')

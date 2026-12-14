@@ -7,11 +7,14 @@
     <header class="dynamic-rate-offer__header">
       <Icon name="sparkles" size="sm" class="dynamic-rate-offer__icon" />
       <h2 class="dynamic-rate-offer__title">{{ t('dashboard.dynamicRateOffer.title') }}</h2>
-      <span class="dynamic-rate-offer__count">{{ t('dashboard.dynamicRateOffer.groups', { count: activeOffers.length }) }}</span>
+      <span class="dynamic-rate-offer__count">{{ t('dashboard.dynamicRateOffer.groups', { count: activeGroupCount }) }}</span>
     </header>
     <ul class="dynamic-rate-offer__list">
-      <li v-for="offer in activeOffers" :key="offer.group_id" class="dynamic-rate-offer__item">
-        <strong class="dynamic-rate-offer__group">{{ offer.group_name || offer.rule_name }}</strong>
+      <li v-for="offer in activeOffers" :key="`${offer.group_id}:${offer.rule_id}`" class="dynamic-rate-offer__item">
+        <strong class="dynamic-rate-offer__group">
+          {{ offer.group_name || offer.rule_name }}
+          <span class="dynamic-rate-offer__model">{{ offer.model || t('dashboard.dynamicRateOffer.groupDefault') }}</span>
+        </strong>
         <span
           class="dynamic-rate-offer__discount"
           :title="t(offer.apply_user_multiplier ? 'dashboard.dynamicRateOffer.stackedDiscountDetail' : 'dashboard.dynamicRateOffer.discountDetail', discountValues(offer))"
@@ -52,6 +55,8 @@ const activeOffers = computed(() => offers.value.filter(offer =>
   && Number.isFinite(offer.discount_coefficient)
   && offer.discount_coefficient > 0 && offer.discount_coefficient < 1
 ))
+
+const activeGroupCount = computed(() => new Set(activeOffers.value.map(offer => offer.group_id)).size)
 
 function discountValues(offer: DynamicRateOffer) {
   const number = new Intl.NumberFormat(locale.value, { maximumFractionDigits: 3 })
@@ -152,6 +157,12 @@ onUnmounted(() => {
   color: var(--color-text-primary);
   font-size: var(--font-size-sm);
   font-weight: 600;
+}
+.dynamic-rate-offer__model {
+  display: block;
+  font-size: var(--font-size-xs);
+  font-weight: 400;
+  color: var(--color-text-secondary);
 }
 .dynamic-rate-offer__discount {
   color: var(--color-text-success);

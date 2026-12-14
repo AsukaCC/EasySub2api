@@ -22,7 +22,7 @@ func TestRefreshWSTurnBillingUsesSelectedGroupAndFreezesPlan(t *testing.T) {
 	key := &APIKey{UserID: "user", Group: entry}
 	selected := &AccountSelectionResult{BillingGroup: group}
 	ctx := context.WithValue(context.Background(), ctxkey.UserID, "user")
-	turnCtx, first, at, err := svc.RefreshWSTurnBilling(ctx, key, selected)
+	turnCtx, first, at, err := svc.RefreshWSTurnBilling(ctx, key, selected, "")
 	require.NoError(t, err)
 	require.Equal(t, "selected", first.BillingGroup.ID)
 	require.Equal(t, at, OpenAIPricingAtFromContext(turnCtx))
@@ -34,7 +34,7 @@ func TestRefreshWSTurnBillingUsesSelectedGroupAndFreezesPlan(t *testing.T) {
 	updated := *group
 	updated.RateMultiplier = .2
 	repo.group = &updated
-	_, second, _, err := svc.RefreshWSTurnBilling(ctx, key, selected)
+	_, second, _, err := svc.RefreshWSTurnBilling(ctx, key, selected, "")
 	require.NoError(t, err)
 	require.InDelta(t, .1, second.RatePlan.EffectiveMultiplier, 1e-12)
 	require.InDelta(t, .4, first.RatePlan.EffectiveMultiplier, 1e-12)
@@ -42,11 +42,11 @@ func TestRefreshWSTurnBillingUsesSelectedGroupAndFreezesPlan(t *testing.T) {
 	require.Same(t, group, selected.BillingGroup)
 
 	assignments.err = errors.New("unavailable")
-	_, snapshot, _, err := svc.RefreshWSTurnBilling(ctx, key, selected)
+	_, snapshot, _, err := svc.RefreshWSTurnBilling(ctx, key, selected, "")
 	require.Error(t, err)
 	require.Nil(t, snapshot)
 	assignments.err = nil
 	updated.Platform = PlatformAnthropic
-	_, _, _, err = svc.RefreshWSTurnBilling(ctx, key, selected)
+	_, _, _, err = svc.RefreshWSTurnBilling(ctx, key, selected, "")
 	require.Error(t, err)
 }

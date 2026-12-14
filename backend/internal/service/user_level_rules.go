@@ -84,6 +84,10 @@ func NormalizeDynamicRateRules(input []GroupDynamicRateRule) ([]GroupDynamicRate
 	seenIDs := make(map[string]struct{}, len(input))
 	for i := range input {
 		rule := input[i]
+		rule.Model = strings.TrimSpace(rule.Model)
+		if len(rule.Model) > 512 || strings.ContainsAny(rule.Model, "\x00\r\n*") {
+			return nil, fmt.Errorf("dynamic_rate_rules[%d].model must be a single model ID of at most 512 bytes", i)
+		}
 		rule.Name = strings.TrimSpace(rule.Name)
 		if rule.Name == "" {
 			return nil, fmt.Errorf("dynamic_rate_rules[%d].name is required", i)

@@ -364,3 +364,80 @@ func TestDynamicRateUserMultiplierPlanAndSettlement(t *testing.T) {
 	require.Equal(t, rule.ID, plan.SelectedDynamicRuleID)
 	require.Equal(t, plan.SelectedDynamicRuleID, offers[0].RuleID)
 }
+
+func TestDynamicRateModelScope(t *testing.T) {
+	ctx, now := context.Background(), time.Now()
+	base := offerWindowRule(now.Add(-time.Hour), now.Add(time.Hour))
+	base.DiscountCoefficient = .3
+	group := offerTestGroup(base)
+	model := base
+	model.ID, model.Model, model.DiscountCoefficient, model.PersonalQuotaAmount = "specific", "model-a", .6, 10
+	other := model
+	other.ID, other.Model, other.DiscountCoefficient = "other", "model-b", .2
+	overlap := model
+	overlap.ID, overlap.DiscountCoefficient = "overlap", .7
+	group.DynamicRateRules = append(group.DynamicRateRules, other, model, overlap)
+	repo := &offerLevelRepo{}
+	svc := newOfferService(group, repo, true)
+	ids := []string{group.ID}
+	for _, tc := range []struct {
+		model, id string
+		rate      float64
+	}{
+		{"", base.ID, .3}, {"model-a", model.ID, .6}, {"model-b", other.ID, .2}, {"model-a-mini", base.ID, .3},
+	} {
+		ranked, err := svc.rankGroupsForModel(ctx, "user", ids, now, "", tc.model)
+		require.NoError(t, err)
+		require.Len(t, ranked, 1)
+		plan := ranked[0].Plan
+		require.Equal(t, tc.id, plan.SelectedDynamicRuleID)
+		require.InDelta(t, tc.rate, plan.EffectiveMultiplier, 1e-12)
+		cmd := buildUsageBillingCommand("request", nil, &postUsageBillingParams{RatePlan: &plan, Cost: &CostBreakdown{TotalCost: 10, ActualCost: 10}, User: &User{ID: "user"}, APIKey: &APIKey{ID: "key"}, Account: &Account{ID: "account"}})
+		require.NotNil(t, cmd.DynamicRatePlan)
+		require.Len(t, cmd.DynamicRatePlan.Rules, 1)
+		require.Equal(t, tc.id, cmd.DynamicRatePlan.Rules[0].RuleID)
+		require.Equal(t, model.ID, plan.forRequestedModel("model-a").SelectedDynamicRuleID)
+		require.Equal(t, tc.id, plan.SelectedDynamicRuleID)
+	}
+	offers, err := svc.ListActiveDynamicRateOffers(ctx, "user", ids, now)
+	require.NoError(t, err)
+	require.Len(t, offers, 3)
+	require.Empty(t, offers[0].Model)
+	require.Equal(t, model.ID, offers[1].RuleID)
+	require.Equal(t, model.Model, offers[1].Model)
+	require.Equal(t, other.ID, offers[2].RuleID)
+	_, _, key, _ := parseDynamicRateWindow(model)
+	repo.used = map[DynamicRateUsageKey]float64{{RuleID: model.ID, QuotaKey: key}: 10}
+	group.DynamicRateRules = []GroupDynamicRateRule{base, model, other}
+	plan, err := svc.ResolvePlan(ctx, "user", group, now)
+	require.NoError(t, err)
+	require.Equal(t, base.ID, plan.forRequestedModel(model.Model).SelectedDynamicRuleID)
+	group.DynamicRateRules = []GroupDynamicRateRule{other}
+	plan, err = svc.ResolvePlan(ctx, "user", group, now)
+	require.NoError(t, err)
+	require.Empty(t, plan.forRequestedModel(model.Model).DynamicCandidates)
+	require.Equal(t, 1.0, plan.forRequestedModel(model.Model).EffectiveMultiplier)
+	require.Equal(t, other.ID, plan.forRequestedModel(other.Model).SelectedDynamicRuleID)
+}
+
+func TestDynamicRateModelAliasAndTurnSwitch(t *testing.T) {
+	now := time.Now()
+	rule := offerWindowRule(now.Add(-time.Hour), now.Add(time.Hour))
+	rule.Model = "public/alias"
+	group := offerTestGroup(rule)
+	group.Platform, group.Hydrated = PlatformOpenAI, true
+	levels := newOfferService(group, &offerLevelRepo{}, true)
+	ctx := WithCompositeRouteDecision(context.Background(), CompositeRouteDecision{Matched: true, PublicModel: rule.Model, UpstreamModel: "upstream"})
+	ranked, err := levels.rankGroupsForModel(ctx, "user", []string{group.ID}, now, PlatformOpenAI, "upstream")
+	require.NoError(t, err)
+	require.Len(t, ranked, 1)
+	require.Equal(t, rule.ID, ranked[0].Plan.SelectedDynamicRuleID)
+	svc := &OpenAIGatewayService{userLevelService: levels}
+	key := &APIKey{UserID: "user", Group: group}
+	_, first, _, err := svc.RefreshWSTurnBilling(ctx, key, nil, rule.Model)
+	require.NoError(t, err)
+	_, second, _, err := svc.RefreshWSTurnBilling(ctx, key, first, "different")
+	require.NoError(t, err)
+	require.Empty(t, second.RatePlan.SelectedDynamicRuleID)
+	require.Equal(t, rule.ID, first.RatePlan.SelectedDynamicRuleID)
+}

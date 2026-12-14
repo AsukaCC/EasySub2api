@@ -5,9 +5,11 @@ import "encoding/json"
 // GroupDynamicRateRule is persisted in groups.dynamic_rate_rules JSONB.
 // Legacy level-target fields are retained only for decoding old rows.
 type GroupDynamicRateRule struct {
-	ID                  string `json:"id"`
-	Name                string `json:"name"`
-	Enabled             bool   `json:"enabled"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Enabled bool   `json:"enabled"`
+	// An empty model applies to the entire group, including existing rules.
+	Model               string `json:"model,omitempty"`
 	ApplyUserMultiplier bool   `json:"apply_user_multiplier"`
 	StartAt             string `json:"start_at"`
 	EndAt               string `json:"end_at"`

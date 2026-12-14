@@ -2107,7 +2107,7 @@ func (s *OpenAIGatewayService) selectAccountWithScheduler(
 		if !ok {
 			pricingAt = time.Now()
 		}
-		ranked, rankErr := s.userLevelService.RankGroups(ctx, userID, groupIDs, pricingAt, NormalizeOpenAICompatiblePlatform(platform))
+		ranked, rankErr := s.userLevelService.rankGroupsForModel(ctx, userID, groupIDs, pricingAt, NormalizeOpenAICompatiblePlatform(platform), requestedModel)
 		if rankErr != nil {
 			return nil, OpenAIAccountScheduleDecision{}, ErrUserLevelRulesUnavailable
 		}

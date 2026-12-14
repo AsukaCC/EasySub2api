@@ -107,7 +107,7 @@ func (s *GatewayService) SelectAccountWithLoadAwareness(ctx context.Context, gro
 		if !ok {
 			pricingAt = time.Now()
 		}
-		ranked, rankErr := s.userLevelService.RankGroups(ctx, billingUserID, groupIDs, pricingAt, "")
+		ranked, rankErr := s.userLevelService.rankGroupsForModel(ctx, billingUserID, groupIDs, pricingAt, "", requestedModel)
 		if rankErr != nil {
 			return nil, ErrUserLevelRulesUnavailable
 		}

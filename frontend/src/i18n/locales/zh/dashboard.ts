@@ -60,6 +60,7 @@ export default {
       unread: '{count} 条未读',
     },
     dynamicRateOffer: {
+      groupDefault: '分组默认',
       title: '分时优惠',
       discount: '{percent}% off',
       discountDetail: '分组倍率 × {coefficient}（不叠加用户倍率）',
