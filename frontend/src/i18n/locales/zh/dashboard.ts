@@ -62,7 +62,8 @@ export default {
     dynamicRateOffer: {
       title: '分时优惠',
       discount: '{percent}% off',
-      discountDetail: '优惠系数 ×{coefficient}，减免 {percent}%',
+      discountDetail: '分组倍率 × {coefficient}（不叠加用户倍率）',
+      stackedDiscountDetail: '分组倍率 × {coefficient} × 用户倍率',
       groups: '{count} 个分组',
       description: '当前已生效的分组优惠窗口',
       startsAt: '开始时间',

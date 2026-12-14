@@ -1078,7 +1078,10 @@ export default {
       rateLabel: '倍率',
       levelRates: {
         action: '分时动态倍率', title: '分时动态倍率',
-        hint: '按时间区间匹配优惠系数；1 表示原价，多个规则同时命中时取最低系数。优惠统一适用于可用积分。',
+        hint: '优惠系数为 1 时按原价计费。多个优惠同时生效时，按该用户实际倍率最低的规则扣除积分。',
+        applyUserMultiplier: '叠加用户倍率',
+        groupFormula: '分组倍率 × 优惠系数',
+        stackedFormula: '分组倍率 × 优惠系数 × 用户倍率',
         independentQuotaHint: '动态优惠额度按用户和规则独立计算；额度用完后恢复分组倍率 × 等级倍率。',
         dynamicRules: '分时动态倍率', addRule: '新增规则', noRules: '暂无动态规则',
         name: '规则名称', start: '开始', end: '结束', startAt: '开始时间', endAt: '结束时间', discountCoefficient: '优惠系数',

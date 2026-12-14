@@ -38,6 +38,18 @@
             <label class="level-rates-modal__rule-field level-rates-modal__rule-field--metric"><span>{{ t('admin.groups.levelRates.personalQuotaAmount') }}</span><input v-model.number="rule.personal_quota_amount" class="input" type="number" min="0" step="0.01" /></label>
           </div>
           <div class="level-rates-modal__rule-footer">
+            <div class="level-rates-modal__scope">
+              <Toggle
+                :id="`dynamic-user-rate-${index}`"
+                :model-value="rule.apply_user_multiplier === true"
+                :aria-label="t('admin.groups.levelRates.applyUserMultiplier')"
+                @update:model-value="rule.apply_user_multiplier = $event"
+              />
+              <label :for="`dynamic-user-rate-${index}`">{{ t('admin.groups.levelRates.applyUserMultiplier') }}</label>
+              <span class="level-rates-modal__scope-label">
+                {{ t(rule.apply_user_multiplier ? 'admin.groups.levelRates.stackedFormula' : 'admin.groups.levelRates.groupFormula') }}
+              </span>
+            </div>
             <label class="level-rates-modal__check level-rates-modal__check--enabled"><input v-model="rule.enabled" type="checkbox" />{{ t('admin.groups.levelRates.enabled') }}</label>
           </div>
         </div>
@@ -56,6 +68,7 @@
 import DateTimePicker from '@/components/common/DateTimePicker.vue'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import Toggle from '@/components/common/Toggle.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -84,6 +97,7 @@ const hasLegacyRules = computed(() => rules.value.some((rule) => isLegacyDynamic
 function cloneRule(rule: GroupDynamicRateRule): GroupDynamicRateRule {
   return {
     ...rule,
+    apply_user_multiplier: rule.apply_user_multiplier === true,
     start_at: rule.start_at || '',
     end_at: rule.end_at || '',
     // Old shared quota values are displayed as the new per-user quota until
@@ -121,6 +135,7 @@ function addRule() {
     id,
     name: '',
     enabled: true,
+    apply_user_multiplier: false,
     start_at: '',
     end_at: '',
     discount_coefficient: 1,

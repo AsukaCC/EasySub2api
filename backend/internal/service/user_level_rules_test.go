@@ -29,6 +29,7 @@ func TestNormalizeDynamicRateRulesNormalizesAbsoluteWindowToUTC(t *testing.T) {
 		StartAt:             "2026-09-01T10:00:00.123456789+08:00",
 		EndAt:               "2026-09-01T12:00:00+08:00",
 		Multiplier:          0.87555,
+		ApplyUserMultiplier: true,
 		SharedQuotaAmount:   1.234567895,
 		PersonalQuotaAmount: 2.345678895,
 	}})
@@ -38,7 +39,8 @@ func TestNormalizeDynamicRateRulesNormalizesAbsoluteWindowToUTC(t *testing.T) {
 	require.Equal(t, "2026-09-01T02:00:00.123456789Z", rules[0].StartAt)
 	require.Equal(t, "2026-09-01T04:00:00Z", rules[0].EndAt)
 	require.Equal(t, 0.8756, rules[0].Multiplier)
-	require.Equal(t, 1.2345679, rules[0].SharedQuotaAmount)
+	require.True(t, rules[0].ApplyUserMultiplier)
+	require.Zero(t, rules[0].SharedQuotaAmount)
 	require.Equal(t, 2.3456789, rules[0].PersonalQuotaAmount)
 	require.Empty(t, rules[0].StartTime)
 	require.Empty(t, rules[0].EndTime)
@@ -131,13 +133,15 @@ func TestDynamicRateRuleStatusTracksAbsoluteWindow(t *testing.T) {
 	require.Equal(t, DynamicRateStatusExpired, dynamicRateRuleStatus(rule, end))
 }
 
-type dynamicRateSummaryRepository struct {
-	UserLevelRepository
-	shared map[DynamicRateUsageKey]float64
-}
-
-func (r *dynamicRateSummaryRepository) GetSharedDynamicRateUsage(_ context.Context, _ string, _ []DynamicRateUsageKey) (map[DynamicRateUsageKey]float64, error) {
-	return r.shared, nil
+func TestNormalizeDynamicRateRulesMigratesLegacyQuota(t *testing.T) {
+	rule := absoluteRuleForTest("2026-09-01T02:00:00Z", "2026-09-01T04:00:00Z")
+	rule.SharedQuotaAmount = 1.234567895
+	rules, err := NormalizeDynamicRateRules([]GroupDynamicRateRule{rule})
+	require.NoError(t, err)
+	require.Len(t, rules, 1)
+	require.False(t, rules[0].ApplyUserMultiplier)
+	require.Zero(t, rules[0].SharedQuotaAmount)
+	require.Equal(t, 1.2345679, rules[0].PersonalQuotaAmount)
 }
 
 type dynamicRateSummaryGroupRepository struct {
@@ -149,7 +153,7 @@ func (r *dynamicRateSummaryGroupRepository) GetByIDLite(context.Context, string)
 	return r.group, nil
 }
 
-func TestGetDynamicRateUsageSummaryReportsSharedRemainderAndStates(t *testing.T) {
+func TestGetDynamicRateUsageSummaryReportsPersonalQuotaAndStates(t *testing.T) {
 	now := time.Date(2026, 9, 3, 1, 0, 0, 0, time.UTC)
 	active := absoluteRuleForTest("2026-09-03T00:00:00Z", "2026-09-03T02:00:00Z")
 	active.SharedQuotaAmount = 2
@@ -168,22 +172,20 @@ func TestGetDynamicRateUsageSummaryReportsSharedRemainderAndStates(t *testing.T)
 	require.True(t, ok)
 	require.Equal(t, start.Format(time.RFC3339Nano), quotaKey)
 	require.Equal(t, now.Add(-time.Hour), start)
-	repo := &dynamicRateSummaryRepository{shared: map[DynamicRateUsageKey]float64{
-		{RuleID: active.ID, QuotaKey: quotaKey}: 1.25,
-	}}
 	groupRepo := &dynamicRateSummaryGroupRepository{group: &Group{
 		ID:               "group-1",
 		DynamicRateRules: []GroupDynamicRateRule{active, future, legacy},
 	}}
-	service := NewUserLevelService(repo, nil, groupRepo, nil, nil)
+	service := NewUserLevelService(nil, nil, groupRepo, nil, nil)
 
 	result, err := service.GetDynamicRateUsageSummary(context.Background(), "group-1", now)
 	require.NoError(t, err)
 	require.Len(t, result, 3)
 	require.Equal(t, DynamicRateStatusActive, result[0].Status)
-	require.Equal(t, 1.25, result[0].SharedUsedAmount)
-	require.NotNil(t, result[0].SharedRemainingAmount)
-	require.Equal(t, 0.75, *result[0].SharedRemainingAmount)
+	require.Equal(t, "per_user", result[0].UsageScope)
+	require.Equal(t, 2.0, result[0].PersonalQuotaAmount)
+	require.Zero(t, result[0].SharedUsedAmount)
+	require.Nil(t, result[0].SharedRemainingAmount)
 	require.Equal(t, DynamicRateStatusNotStarted, result[1].Status)
 	require.Nil(t, result[1].SharedRemainingAmount)
 	require.Equal(t, DynamicRateStatusLegacy, result[2].Status)

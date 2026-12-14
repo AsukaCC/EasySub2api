@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"github.com/AsukaCC/EasySub2api/internal/pkg/adminaccess"
 	"github.com/AsukaCC/EasySub2api/internal/pkg/response"
 	"github.com/AsukaCC/EasySub2api/internal/service"
 	"github.com/gin-gonic/gin"
@@ -14,10 +15,21 @@ func (h *AccountHandler) GetLoginCredentials(c *gin.Context) {
 		response.BadRequest(c, "Invalid account ID")
 		return
 	}
-	account, err := h.adminService.GetAccount(c.Request.Context(), accountID)
-	if err != nil {
-		response.ErrorFrom(c, err)
-		return
+	ctx := c.Request.Context()
+	var account *service.Account
+	if adminaccess.RestrictedFromContext(ctx) != nil {
+		// Return the exact record checked for scope, including its parent for shadows.
+		var ok bool
+		account, ok = scopedAuthorizedAccount(c, h.adminService, accountID, "accounts.login.read", true)
+		if !ok {
+			return
+		}
+	} else {
+		account, err = h.adminService.GetAccount(ctx, accountID)
+		if err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
 	}
 	result := make(map[string]string, 3)
 	for _, key := range []string{service.AccountLoginUsernameKey, service.AccountLoginPasswordKey, service.AccountLoginTOTPKey} {

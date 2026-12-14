@@ -1215,8 +1215,8 @@ func (s *APIKeyService) GetUserAllowedGroupIDSet(ctx context.Context, userID str
 // 返回 map[groupID]rateMultiplier
 func (s *APIKeyService) SetUserLevelService(levels *UserLevelService) { s.userLevelService = levels }
 
-// GetUserGroupRates retains the legacy display shape, now returning level *
-// discount coefficients. It never exposes or uses retired override records.
+// GetUserGroupRates returns the applied factor relative to each group price,
+// including the user level only when the selected discount allows it.
 func (s *APIKeyService) GetUserGroupRates(ctx context.Context, userID string) (map[string]float64, error) {
 	if s.userLevelService == nil {
 		return nil, ErrUserLevelRulesUnavailable
@@ -1239,7 +1239,7 @@ func (s *APIKeyService) GetUserGroupRates(ctx context.Context, userID string) (m
 		rate := *plan.UserLevelMultiplier
 		for _, candidate := range plan.DynamicCandidates {
 			if candidate.RuleID == plan.SelectedDynamicRuleID {
-				rate *= candidate.DiscountCoefficient
+				rate = dynamicUserRate(candidate.DiscountCoefficient, candidate.ApplyUserMultiplier, rate)
 				break
 			}
 		}

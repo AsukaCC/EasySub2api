@@ -102,6 +102,10 @@ func (h *AccountHandler) ScopedAdminKeyAccounts(c *gin.Context) {
 		h.scopedAdminImportCodexSession(c)
 		return
 	}
+	if path == base+"/:id/login-credentials" && c.Request.Method == "GET" {
+		h.GetLoginCredentials(c)
+		return
+	}
 	if h.scopedAdminFingerprint(c) || h.scopedAdminStatistics(c) {
 		return
 	}

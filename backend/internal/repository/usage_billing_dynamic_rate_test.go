@@ -17,12 +17,16 @@ func expectDynamicRechargeWallet(mock sqlmock.Sqlmock, userID string, balance, b
 }
 
 func TestDynamicRateBillingUnifiedPoints(t *testing.T) {
+	groupBase := .3
 	for _, tc := range []struct {
+		dynamicBase                               *float64
 		name                                      string
 		recharge, bonus, limit, legacyLimit, used float64
 		subscription                              bool
 		wantCost, wantRecharge, wantQuota         float64
 	}{
+		{name: "group only", dynamicBase: &groupBase, recharge: 10, wantCost: 1.5, wantRecharge: 1.5, wantQuota: 20},
+		{name: "group only with partial quota", dynamicBase: &groupBase, recharge: 10, limit: 10, used: 5, wantCost: 1.875, wantRecharge: .375, wantQuota: 5},
 		{name: "discounted amount uses recharge bucket", recharge: 10, bonus: 10, wantCost: 1, wantRecharge: 1, wantQuota: 20},
 		{name: "combined balance gets discount", recharge: .4, bonus: 10, wantCost: 1, wantRecharge: 1, wantQuota: 20},
 		{name: "bonus only gets discount", bonus: 10, wantCost: 1, wantRecharge: 1, wantQuota: 20},
@@ -59,7 +63,7 @@ func TestDynamicRateBillingUnifiedPoints(t *testing.T) {
 			mock.ExpectCommit()
 			cmd := &service.UsageBillingCommand{
 				UserID: "user", BalanceCost: 1, APIKeyQuotaCost: 1, APIKeyRateLimitCost: 1, AccountQuotaCost: 20,
-				DynamicRatePlan: &service.UsageDynamicRatePlan{GroupID: "group", StandardCost: 10, AccountCost: 20, FallbackMultiplier: .2,
+				DynamicRatePlan: &service.UsageDynamicRatePlan{GroupID: "group", StandardCost: 10, AccountCost: 20, FallbackMultiplier: .2, DynamicBaseMultiplier: tc.dynamicBase,
 					Rules: []service.UsageDynamicRateRule{
 						{RuleID: "higher-price", QuotaKey: "window", DiscountCoefficient: .8},
 						{RuleID: "discount", QuotaKey: "window", DiscountCoefficient: .5, PersonalQuotaAmount: tc.limit, SharedQuotaAmount: tc.legacyLimit},

@@ -204,20 +204,19 @@ func TestListActiveDynamicRateOffersIncludesDiscountForEveryGroup(t *testing.T) 
 	require.Equal(t, map[string]float64{"group-1": .5, "group-2": .85}, byGroup)
 }
 
-func TestListActiveDynamicRateOffersVisibleWithoutGroupAccess(t *testing.T) {
+func TestListActiveDynamicRateOffersHiddenWithoutGroupAccess(t *testing.T) {
 	now := time.Now()
 	for _, subscription := range []bool{false, true} {
 		group := offerTestGroup(offerWindowRule(now.Add(-time.Hour), now.Add(time.Hour)))
-		wantStatus := "group_unavailable"
 		if subscription {
 			group.SubscriptionType = "subscription"
-			wantStatus = "subscription_required"
 		}
 		svc := newOfferService(group, &offerLevelRepo{}, true)
-		offers, err := svc.ListActiveDynamicRateOffers(context.Background(), "user", nil, now)
-		require.NoError(t, err)
-		require.Len(t, offers, 1)
-		require.Equal(t, wantStatus, offers[0].Status)
+		for _, ids := range [][]string{nil, {"unrelated-group"}} {
+			offers, err := svc.ListActiveDynamicRateOffers(context.Background(), "user", ids, now)
+			require.NoError(t, err)
+			require.Empty(t, offers)
+		}
 	}
 }
 
@@ -251,8 +250,8 @@ func TestListActiveDynamicRateOffersSubscriptionConditions(t *testing.T) {
 		err    error
 		status string
 	}{
-		{name: "missing", err: ErrSubscriptionNotFound, status: "subscription_required"},
-		{name: "expired", sub: &UserSubscription{Status: SubscriptionStatusActive, ExpiresAt: now.Add(-time.Hour)}, status: "subscription_required"},
+		{name: "missing", err: ErrSubscriptionNotFound, status: "hidden"},
+		{name: "expired", sub: &UserSubscription{Status: SubscriptionStatusActive, ExpiresAt: now.Add(-time.Hour)}, status: "hidden"},
 		{name: "active", sub: &UserSubscription{Status: SubscriptionStatusActive, ExpiresAt: now.Add(time.Hour)}, status: "participating"},
 		{name: "quota exceeded", sub: &UserSubscription{Status: SubscriptionStatusActive, ExpiresAt: now.Add(time.Hour), DailyUsageUSD: 11}, status: "subscription_limited"},
 		{name: "repository error", err: errors.New("unavailable")},
@@ -264,6 +263,11 @@ func TestListActiveDynamicRateOffersSubscriptionConditions(t *testing.T) {
 			svc := newOfferService(group, &offerLevelRepo{}, true)
 			svc.subRepo = &offerSubscriptionRepo{sub: test.sub, err: test.err}
 			offers, err := svc.ListActiveDynamicRateOffers(context.Background(), "user", []string{group.ID}, now)
+			if test.status == "hidden" {
+				require.NoError(t, err)
+				require.Empty(t, offers)
+				return
+			}
 			if test.status == "" {
 				require.ErrorIs(t, err, test.err)
 				require.Empty(t, offers)
@@ -319,4 +323,44 @@ func TestListActiveDynamicRateOffersExcludesDisabledAndInvalidRules(t *testing.T
 		require.NoError(t, err)
 		require.Empty(t, offers)
 	}
+}
+
+func TestDynamicRateUserMultiplierPlanAndSettlement(t *testing.T) {
+	now := time.Now()
+	rule := offerWindowRule(now.Add(-time.Hour), now.Add(time.Hour))
+	group := offerTestGroup(rule)
+	group.RateMultiplier = .2
+	svc := newOfferService(group, &offerLevelRepo{}, true)
+	svc.rulesRepo.(*singleLevelAssignments).assigned[0].Tiers[0].DefaultMultiplier = userLevelFloatPtr(.75)
+	for _, stack := range []bool{false, true} {
+		group.DynamicRateRules[0].ApplyUserMultiplier = stack
+		plan, err := svc.ResolvePlan(context.Background(), "user", group, now)
+		require.NoError(t, err)
+		expected := .16
+		if stack {
+			expected = .12
+		}
+		require.InDelta(t, expected, plan.EffectiveMultiplier, 1e-12)
+		require.InDelta(t, .15, plan.NonDynamicMultiplier, 1e-12)
+		cmd := buildUsageBillingCommand("request", nil, &postUsageBillingParams{RatePlan: &plan, Cost: &CostBreakdown{TotalCost: 10, ActualCost: 1.5}, User: &User{ID: "user"}, APIKey: &APIKey{ID: "key"}, Account: &Account{ID: "account"}})
+		require.NotNil(t, cmd.DynamicRatePlan)
+		require.InDelta(t, .15, cmd.DynamicRatePlan.FallbackMultiplier, 1e-12)
+		if stack {
+			require.Nil(t, cmd.DynamicRatePlan.DynamicBaseMultiplier)
+		} else {
+			require.Equal(t, .2, *cmd.DynamicRatePlan.DynamicBaseMultiplier)
+		}
+	}
+	other := rule
+	other.ID = "lower-coefficient"
+	other.DiscountCoefficient = .7
+	group.DynamicRateRules = append(group.DynamicRateRules, other)
+	offers, err := svc.ListActiveDynamicRateOffers(context.Background(), "user", []string{group.ID}, now)
+	require.NoError(t, err)
+	require.Len(t, offers, 1)
+	require.True(t, offers[0].ApplyUserMultiplier)
+	plan, err := svc.ResolvePlan(context.Background(), "user", group, now)
+	require.NoError(t, err)
+	require.Equal(t, rule.ID, plan.SelectedDynamicRuleID)
+	require.Equal(t, plan.SelectedDynamicRuleID, offers[0].RuleID)
 }

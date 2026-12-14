@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminAccessKeysSettings from '../AdminAccessKeysSettings.vue'
 import zh from '@/i18n/locales/zh/adminAccessKeys'
@@ -6,6 +7,7 @@ import en from '@/i18n/locales/en/adminAccessKeys'
 import accounts from '@/i18n/locales/zh/admin/accounts'
 const mountSettings = () => mount(AdminAccessKeysSettings)
 vi.mock('vue-i18n', () => ({ useI18n: () => ({
+  locale: ref('zh'),
   te: (key: string) => key.replace('adminAccessKeys.', '').split('.').reduce((o: any, k) => o?.[k], zh) != null,
   t: (key: string, values: Record<string, unknown> = {}) => {
     const message = key.startsWith('admin.accounts.platforms.')
@@ -33,8 +35,12 @@ describe('管理员受限密钥配置', () => {
     expect(en.modelAllowlistHint).toContain('display')
     expect(zh.modelAllowlistHint).toContain('展示')
   })
-  it('登录资料写入和模型归因读写可按账号范围单独授权', async () => {
-    const ids = ['accounts.login.write', 'accounts.fingerprint.read', 'accounts.fingerprint.write']
+  it.each([
+    { selected: ['accounts.login.read'] },
+    { selected: ['accounts.login.write', 'accounts.fingerprint.read'] },
+    { selected: ['accounts.login.read', 'accounts.login.write'] },
+  ])('登录资料读写和模型归因按账号范围独立授权 $selected', async ({ selected }) => {
+    const ids = ['accounts.login.read', 'accounts.login.write', 'accounts.fingerprint.read', 'accounts.fingerprint.write']
     mocks.list.mockResolvedValueOnce({ items: [], permissions: ids.map(id => ({ id, scope: 'account', category: '账户' })) })
     mocks.create.mockResolvedValue({ key: 'once-secret', item: { id: '1' } })
     const wrapper = mountSettings()
@@ -49,12 +55,13 @@ describe('管理员受限密钥配置', () => {
       expect(en.permissions[key].label).toBeTruthy()
       expect((wrapper.get(`input[value="${id}"]`).element as HTMLInputElement).checked).toBe(false)
     }
-    await wrapper.get('input[value="accounts.login.write"]').setValue(true)
-    await wrapper.get('input[value="accounts.fingerprint.read"]').setValue(true)
+    for (const id of selected) {
+      await wrapper.get(`input[value="${id}"]`).setValue(true)
+    }
     await wrapper.get('[data-test="save"]').trigger('click')
     await flushPromises()
     expect(mocks.create.mock.calls[0][0].policy.rules[0]).toMatchObject({
-      group_ids: ['7'], account_types: ['oauth'], permissions: ids.slice(0, 2)
+      group_ids: ['7'], account_types: ['oauth'], permissions: selected
     })
     wrapper.unmount()
   })

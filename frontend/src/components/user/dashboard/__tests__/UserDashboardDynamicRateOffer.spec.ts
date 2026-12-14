@@ -42,10 +42,23 @@ describe('UserDashboardDynamicRateOffer', () => {
     expect(wrapper.find('section').exists()).toBe(false)
     wrapper.unmount()
   })
+  it('filters inaccessible offers even from an older backend', async () => {
+    mockedGetOffers.mockResolvedValue([
+      sampleOffer({ group_name: 'Private', status: 'group_unavailable' }),
+      sampleOffer({ group_name: 'Expired', status: 'subscription_required' }),
+      sampleOffer({ group_name: 'Available' }),
+    ])
+    const wrapper = mountOffer()
+    await flushPromises()
+    expect(wrapper.findAll('li')).toHaveLength(1)
+    expect(wrapper.text()).toContain('Available')
+    expect(wrapper.text()).not.toMatch(/Private|Expired/)
+    wrapper.unmount()
+  })
   it('renders every discounted group with discount and expiry, never the start time', async () => {
     mockedGetOffers.mockResolvedValue([
       sampleOffer(),
-      sampleOffer({ group_id: 'group-2', group_name: 'Standard', discount_coefficient: 0.85 }),
+      sampleOffer({ group_id: 'group-2', group_name: 'Standard', discount_coefficient: 0.85, apply_user_multiplier: true }),
     ])
     const wrapper = mountOffer()
     await flushPromises()
@@ -54,6 +67,9 @@ describe('UserDashboardDynamicRateOffer', () => {
     expect(wrapper.text()).toContain('Standard')
     expect(wrapper.text()).toContain('50% off')
     expect(wrapper.text()).toContain('15% off')
+    expect(wrapper.findAll('.dynamic-rate-offer__discount').map(item => item.attributes('title'))).toEqual([
+      '分组倍率 × 0.5（不叠加用户倍率）', '分组倍率 × 0.85 × 用户倍率',
+    ])
     expect(wrapper.text()).toContain('到期')
     expect(wrapper.text()).toContain('fmt:2026-09-16T00:00:00Z')
     expect(wrapper.text()).not.toContain('2026-09-15T00:00:00Z')
@@ -102,8 +118,6 @@ describe('UserDashboardDynamicRateOffer', () => {
   })
   it.each([
     ['quota_exhausted', '优惠额度已用尽'],
-    ['group_unavailable', '需分组权限'],
-    ['subscription_required', '需有效订阅'],
     ['subscription_limited', '订阅额度不足'],
     ['level_required', '需配置消费等级'],
   ] as const)('shows the participation restriction for %s', async (status, message) => {

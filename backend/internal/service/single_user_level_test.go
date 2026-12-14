@@ -45,6 +45,7 @@ func TestSingleUserLevelThreeFactorPricing(t *testing.T) {
 	svc.rulesRepo = assignments
 	discount := offerWindowRule(now.Add(-time.Hour), now.Add(time.Hour))
 	discount.DiscountCoefficient = .5
+	discount.ApplyUserMultiplier = true
 	group := &Group{ID: "group", RateMultiplier: .2, DynamicRateRules: []GroupDynamicRateRule{discount}}
 	plan, err := svc.ResolvePlan(context.Background(), "user", group, now)
 	require.NoError(t, err)

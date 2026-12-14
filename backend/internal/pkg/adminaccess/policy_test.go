@@ -146,12 +146,13 @@ func TestScopedAdminGroupModelsAreExplicitAndScoped(t *testing.T) {
 func TestScopedAdminLoginAndFingerprintRoutes(t *testing.T) {
 	const base = "/api/v1/admin/accounts/:id"
 	const fp = base + "/model-fingerprint"
-	for _, permission := range []string{"accounts.login.write", "accounts.fingerprint.read", "accounts.fingerprint.write", "accounts.credentials"} {
+	for _, permission := range []string{"accounts.login.read", "accounts.login.write", "accounts.fingerprint.read", "accounts.fingerprint.write", "accounts.credentials"} {
 		p := Policy{Rules: []Rule{{Permissions: []string{permission}, AccountTypes: []string{"oauth"}, AllGroups: true}}}
 		require.NoError(t, ValidatePolicy(p))
 		require.Equal(t, permission == "accounts.login.write" || permission == "accounts.credentials", RouteAllowed(p, "PUT", base))
 		require.Equal(t, permission == "accounts.login.write", RouteAllowed(p, "POST", "/api/v1/admin/accounts/bulk-update"))
-		require.False(t, RouteAllowed(p, "GET", base+"/login-credentials"))
+		require.Equal(t, permission == "accounts.login.read", RouteAllowed(p, "GET", base+"/login-credentials"))
+		require.False(t, RouteAllowed(p, "GET", base))
 		for _, path := range []string{fp, fp + "/schedule", fp + "/history"} {
 			require.Equal(t, permission == "accounts.fingerprint.read", RouteAllowed(p, "GET", path), path)
 		}

@@ -168,6 +168,13 @@ func applyDynamicRateBilling(ctx context.Context, tx *sql.Tx, cmd *service.Usage
 		return nil
 	}
 	plan := cmd.DynamicRatePlan
+	dynamicBase := plan.FallbackMultiplier
+	if plan.DynamicBaseMultiplier != nil {
+		dynamicBase = *plan.DynamicBaseMultiplier
+		if dynamicBase < 0 || math.IsNaN(dynamicBase) || math.IsInf(dynamicBase, 0) {
+			return errors.New("invalid dynamic rate base")
+		}
+	}
 	if strings.TrimSpace(cmd.UserID) == "" || strings.TrimSpace(plan.GroupID) == "" || plan.FallbackMultiplier < 0 ||
 		math.IsNaN(plan.StandardCost) || math.IsInf(plan.StandardCost, 0) ||
 		math.IsNaN(plan.FallbackMultiplier) || math.IsInf(plan.FallbackMultiplier, 0) ||
@@ -210,7 +217,7 @@ func applyDynamicRateBilling(ctx context.Context, tx *sql.Tx, cmd *service.Usage
 	remainingStandard := plan.StandardCost
 	finalCost := 0.0
 	for _, rule := range rules {
-		if remainingStandard <= 0 || rechargeAvailable <= 0 || plan.FallbackMultiplier == 0 ||
+		if remainingStandard <= 0 || rechargeAvailable <= 0 || dynamicBase == 0 ||
 			rule.DiscountCoefficient <= 0 || rule.DiscountCoefficient >= 1 ||
 			math.IsNaN(rule.DiscountCoefficient) || math.IsInf(rule.DiscountCoefficient, 0) {
 			continue
@@ -263,7 +270,7 @@ func applyDynamicRateBilling(ctx context.Context, tx *sql.Tx, cmd *service.Usage
 		if available <= 0 {
 			continue
 		}
-		costPerStandard := plan.FallbackMultiplier * rule.DiscountCoefficient
+		costPerStandard := dynamicBase * rule.DiscountCoefficient
 		coveredStandard := math.Min(remainingStandard, rechargeAvailable/costPerStandard)
 		allocatedAccountCost := service.QuantizeUsageBillingAmount(coveredStandard * accountCostPerStandard)
 		if !math.IsInf(available, 1) && accountCostPerStandard > 0 && allocatedAccountCost > available {
@@ -273,13 +280,13 @@ func applyDynamicRateBilling(ctx context.Context, tx *sql.Tx, cmd *service.Usage
 		if coveredStandard <= 0 {
 			continue
 		}
-		allocatedCost := service.QuantizeUsageBillingAmount(coveredStandard * plan.FallbackMultiplier * rule.DiscountCoefficient)
+		allocatedCost := service.QuantizeUsageBillingAmount(coveredStandard * costPerStandard)
 		allocatedAccountCost = service.QuantizeUsageBillingAmount(coveredStandard * accountCostPerStandard)
 		if !math.IsInf(available, 1) && allocatedAccountCost > available {
 			allocatedAccountCost = available
 			if accountCostPerStandard > 0 {
 				coveredStandard = allocatedAccountCost / accountCostPerStandard
-				allocatedCost = service.QuantizeUsageBillingAmount(coveredStandard * plan.FallbackMultiplier * rule.DiscountCoefficient)
+				allocatedCost = service.QuantizeUsageBillingAmount(coveredStandard * costPerStandard)
 			}
 		}
 		allocatedCost = math.Min(allocatedCost, rechargeAvailable)

@@ -127,8 +127,8 @@ func buildKeyBillingInfo(apiKey *service.APIKey, resolvedRate float64, now time.
 		}
 	}
 	// Peak pricing is retained as a compatibility/configuration field, but it
-	// no longer changes user billing. The strict formula is group x user (and,
-	// when applicable, the transactional time-window discount coefficient).
+	// no longer changes user billing. Dynamic rules determine whether the
+	// user multiplier applies to the covered portion.
 	appliedPeak := 1.0
 
 	response := keyBillingInfoResponse{
@@ -163,7 +163,7 @@ func buildKeyBillingInfoWithPlan(apiKey *service.APIKey, plan *service.UserRateP
 	// rate, while GroupRuleMultiplier explains the complete group-side minimum.
 	response.GroupRateMultiplier = apiKey.Group.RateMultiplier
 	response.UserLevelMultiplier = cloneBillingFloat(plan.UserLevelMultiplier)
-	// The legacy field is a compatibility alias, not an override source.
+	// Report the applied factor separately from the user's configured level.
 	response.UserRateMultiplier = cloneBillingFloat(plan.UserLevelMultiplier)
 	response.PeakRateEnabled = false
 	response.PeakStart, response.PeakEnd, response.PeakRateMultiplier = nil, nil, nil
@@ -172,13 +172,17 @@ func buildKeyBillingInfoWithPlan(apiKey *service.APIKey, plan *service.UserRateP
 	for _, candidate := range plan.DynamicCandidates {
 		if candidate.RuleID == plan.SelectedDynamicRuleID {
 			dynamic = candidate.DiscountCoefficient
+			if !candidate.ApplyUserMultiplier && plan.GroupRuleMultiplier != nil {
+				one := 1.0
+				response.UserRateMultiplier = &one
+				response.ResolvedRateMultiplier = *plan.GroupRuleMultiplier
+				response.EffectiveBaseMultiplier = *plan.GroupRuleMultiplier
+			}
 			break
 		}
 	}
 	response.DynamicRateMultiplier = &dynamic
 	response.GroupRuleMultiplier = cloneBillingFloat(plan.GroupRuleMultiplier)
-	response.ResolvedRateMultiplier = plan.EffectiveBaseMultiplier
-	response.EffectiveBaseMultiplier = plan.EffectiveBaseMultiplier
 	response.EffectiveSource = plan.EffectiveSource
 	response.EffectiveRateMultiplier = plan.EffectiveMultiplier
 	return response

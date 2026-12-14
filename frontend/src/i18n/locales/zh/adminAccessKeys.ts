@@ -142,8 +142,12 @@ export default {
       "label": "写入凭证（不包含读取）",
       "category": "账户"
     },
+    "accounts_dlogin_dread": {
+      "label": "读取登录账号、明文密码和 2FA 密钥（敏感）",
+      "category": "账户"
+    },
     "accounts_dlogin_dwrite": {
-      "label": "更新登录账号、密码和 2FA（只写）",
+      "label": "更新登录账号、密码和 2FA（不含读取）",
       "category": "账户"
     },
     "accounts_dfingerprint_dread": {

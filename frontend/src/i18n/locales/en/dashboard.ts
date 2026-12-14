@@ -62,7 +62,8 @@ export default {
     dynamicRateOffer: {
       title: 'Timed Discount',
       discount: '{percent}% off',
-      discountDetail: 'Discount multiplier ×{coefficient}, save {percent}%',
+      discountDetail: 'Group rate × {coefficient} (user multiplier excluded)',
+      stackedDiscountDetail: 'Group rate × {coefficient} × user multiplier',
       groups: '{count} groups',
       description: 'Active group discount windows',
       startsAt: 'Starts',

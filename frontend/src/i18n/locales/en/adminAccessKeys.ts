@@ -142,8 +142,12 @@ export default {
       "label": "Write credentials (no read access)",
       "category": "Accounts"
     },
+    "accounts_dlogin_dread": {
+      "label": "Read login, plaintext password and 2FA secret (sensitive)",
+      "category": "Accounts"
+    },
     "accounts_dlogin_dwrite": {
-      "label": "Update login, password and 2FA (write only)",
+      "label": "Update login, password and 2FA (no read access)",
       "category": "Accounts"
     },
     "accounts_dfingerprint_dread": {

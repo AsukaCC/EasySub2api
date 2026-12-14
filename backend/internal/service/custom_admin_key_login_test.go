@@ -20,6 +20,7 @@ func TestScopedAdminLoginPatch(t *testing.T) {
 	for _, tc := range []struct{ name, permission, group, patch, reason string }{
 		{"partial", "accounts.login.write", "visible", `{"login_password":"new","login_totp_secret":"my======"}`, ""},
 		{"clear", "accounts.login.write", "visible", `{"login_password":""}`, ""},
+		{"read only", "accounts.login.read", "visible", `{"login_password":"new"}`, "SCOPED_ACCOUNT_FORBIDDEN"},
 		{"wrong permission", "accounts.credentials", "visible", `{"login_username":"new"}`, "SCOPED_ACCOUNT_FORBIDDEN"},
 		{"mixed fields", "accounts.login.write", "visible", `{"login_username":"new","api_key":"other"}`, "SCOPED_ACCOUNT_FORBIDDEN"},
 		{"other group", "accounts.login.write", "hidden", `{"login_username":"new"}`, "SCOPED_ACCOUNT_NOT_FOUND"},

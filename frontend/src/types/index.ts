@@ -623,6 +623,7 @@ export type ReasoningEffortMatchType = 'exact' | 'prefix' | 'suffix'
 export type ReasoningEffortOverLimitPolicy = 'downgrade' | 'deny'
 
 export interface DynamicRateOffer {
+  apply_user_multiplier?: boolean
   discount_coefficient: number
   group_id: string
   group_name: string
@@ -638,6 +639,7 @@ export interface DynamicRateOffer {
 }
 
 export interface GroupDynamicRateRule {
+	apply_user_multiplier?: boolean
 	id: string
 	name: string
 	enabled: boolean

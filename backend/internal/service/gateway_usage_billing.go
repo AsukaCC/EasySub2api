@@ -384,18 +384,19 @@ func buildUsageBillingCommand(requestID string, usageLog *UsageLog, p *postUsage
 			fallbackBase = p.RatePlan.BaseMultiplier
 		}
 		fallbackMultiplier := fallbackBase * p.RatePlan.PeakMultiplier
-		rules := make([]UsageDynamicRateRule, 0, len(p.RatePlan.DynamicCandidates))
+		var dynamicBase *float64
+		rules := make([]UsageDynamicRateRule, 0, 1)
 		for _, candidate := range p.RatePlan.DynamicCandidates {
-			// A canonical plan explicitly names the one dynamic rule that won
-			// the final minimum comparison. An empty selection means that a
-			// static group candidate or the user-level candidate won, so no
-			// dynamic quota may be consumed.
+			// Only the selected rule may consume this request’s quota.
 			if p.RatePlan.SelectedDynamicRuleID == "" || candidate.RuleID != p.RatePlan.SelectedDynamicRuleID {
 				continue
 			}
-			multiplier := p.RatePlan.NonDynamicMultiplier * candidate.DiscountCoefficient * p.RatePlan.PeakMultiplier
-			if multiplier >= fallbackMultiplier {
+			if candidate.DiscountCoefficient <= 0 || candidate.DiscountCoefficient >= 1 {
 				continue
+			}
+			if !candidate.ApplyUserMultiplier && p.RatePlan.GroupRuleMultiplier != nil {
+				base := *p.RatePlan.GroupRuleMultiplier * p.RatePlan.PeakMultiplier
+				dynamicBase = &base
 			}
 			rules = append(rules, UsageDynamicRateRule{
 				RuleID: candidate.RuleID, QuotaKey: candidate.QuotaKey,
@@ -404,14 +405,13 @@ func buildUsageBillingCommand(requestID string, usageLog *UsageLog, p *postUsage
 				SharedQuotaAmount:   candidate.SharedQuotaAmount,
 				PersonalQuotaAmount: candidate.PersonalQuotaAmount,
 			})
-			// Only the selected dynamic rule may consume quota for this request.
 			break
 		}
 		if len(rules) > 0 {
 			cmd.DynamicRatePlan = &UsageDynamicRatePlan{
 				GroupID: p.RatePlan.GroupID, StandardCost: dynamicRateStandardCost,
 				AccountCost:        resolveAccountUsageCost(usageLog, p),
-				FallbackMultiplier: fallbackMultiplier, Rules: rules,
+				FallbackMultiplier: fallbackMultiplier, DynamicBaseMultiplier: dynamicBase, Rules: rules,
 			}
 		}
 	}

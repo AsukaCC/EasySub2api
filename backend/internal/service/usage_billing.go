@@ -68,11 +68,14 @@ type UsageDynamicRateRule struct {
 }
 
 type UsageDynamicRatePlan struct {
-	GroupID            string                 `json:"group_id"`
-	StandardCost       float64                `json:"standard_cost"`
-	AccountCost        float64                `json:"account_cost"`
-	FallbackMultiplier float64                `json:"fallback_multiplier"`
-	Rules              []UsageDynamicRateRule `json:"rules"`
+	// Only the covered portion can exclude the user multiplier. Nil keeps
+	// historical snapshots and stacked rules on the ordinary fallback base.
+	DynamicBaseMultiplier *float64               `json:"dynamic_base_multiplier,omitempty"`
+	GroupID               string                 `json:"group_id"`
+	StandardCost          float64                `json:"standard_cost"`
+	AccountCost           float64                `json:"account_cost"`
+	FallbackMultiplier    float64                `json:"fallback_multiplier"`
+	Rules                 []UsageDynamicRateRule `json:"rules"`
 }
 
 func (c *UsageBillingCommand) Normalize() {
@@ -125,6 +128,10 @@ func (c *UsageBillingCommand) quantizeMonetaryFields() {
 		c.DynamicRatePlan.AccountCost = QuantizeUsageBillingAmount(c.DynamicRatePlan.AccountCost)
 		// A product of two four-decimal configured rates needs eight decimals.
 		c.DynamicRatePlan.FallbackMultiplier = QuantizeUsageBillingAmount(c.DynamicRatePlan.FallbackMultiplier)
+		if base := c.DynamicRatePlan.DynamicBaseMultiplier; base != nil {
+			quantized := QuantizeUsageBillingAmount(*base)
+			c.DynamicRatePlan.DynamicBaseMultiplier = &quantized
+		}
 		for i := range c.DynamicRatePlan.Rules {
 			if c.DynamicRatePlan.Rules[i].DiscountCoefficient == 0 {
 				c.DynamicRatePlan.Rules[i].DiscountCoefficient = c.DynamicRatePlan.Rules[i].Multiplier

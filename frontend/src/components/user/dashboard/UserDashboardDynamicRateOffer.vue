@@ -12,7 +12,10 @@
     <ul class="dynamic-rate-offer__list">
       <li v-for="offer in activeOffers" :key="offer.group_id" class="dynamic-rate-offer__item">
         <strong class="dynamic-rate-offer__group">{{ offer.group_name || offer.rule_name }}</strong>
-        <span class="dynamic-rate-offer__discount" :title="t('dashboard.dynamicRateOffer.discountDetail', discountValues(offer))">
+        <span
+          class="dynamic-rate-offer__discount"
+          :title="t(offer.apply_user_multiplier ? 'dashboard.dynamicRateOffer.stackedDiscountDetail' : 'dashboard.dynamicRateOffer.discountDetail', discountValues(offer))"
+        >
           {{ t('dashboard.dynamicRateOffer.discount', discountValues(offer)) }}
         </span>
         <div class="dynamic-rate-offer__participation">
@@ -44,7 +47,8 @@ const { t, locale } = useI18n()
 const offers = ref<DynamicRateOffer[]>([])
 const now = ref(Date.now())
 const activeOffers = computed(() => offers.value.filter(offer =>
-  Date.parse(offer.start_at) <= now.value && now.value < Date.parse(offer.end_at)
+  offer.status !== 'group_unavailable' && offer.status !== 'subscription_required'
+  && Date.parse(offer.start_at) <= now.value && now.value < Date.parse(offer.end_at)
   && Number.isFinite(offer.discount_coefficient)
   && offer.discount_coefficient > 0 && offer.discount_coefficient < 1
 ))
@@ -71,8 +75,6 @@ function participationRequirement(offer: DynamicRateOffer) {
       return offer.personal_quota_amount > 0 ? t('dashboard.dynamicRateOffer.personalQuota', {
         used: formatAmount(offer.personal_used_amount), amount: formatAmount(offer.personal_quota_amount),
       }) : ''
-    case 'group_unavailable':
-    case 'subscription_required':
     case 'level_required':
       return t(`dashboard.dynamicRateOffer.requirement.${offer.status}`)
     default:

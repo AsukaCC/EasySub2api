@@ -102,6 +102,7 @@ type UserLevelRepository interface {
 }
 
 type DynamicRateCandidate struct {
+	ApplyUserMultiplier bool    `json:"apply_user_multiplier"`
 	RuleID              string  `json:"rule_id"`
 	RuleName            string  `json:"rule_name"`
 	StartAt             string  `json:"start_at"`
@@ -192,6 +193,7 @@ func userRatePlanFromContext(ctx context.Context, groupID string) *UserRatePlan 
 
 // DynamicRateOffer exposes an active window and the caller's participation conditions.
 type DynamicRateOffer struct {
+	ApplyUserMultiplier bool      `json:"apply_user_multiplier"`
 	DiscountCoefficient float64   `json:"discount_coefficient"`
 	GroupID             string    `json:"group_id"`
 	GroupName           string    `json:"group_name"`
@@ -543,6 +545,14 @@ func dynamicRuleApplies(rule GroupDynamicRateRule, profile UserLevelProfile, at 
 	return quotaKey, true
 }
 
+// dynamicUserRate is the factor applied to the group price for covered points.
+func dynamicUserRate(discount float64, stack bool, level float64) float64 {
+	if stack {
+		return discount * level
+	}
+	return discount
+}
+
 func (s *UserLevelService) resolveGroupPlan(ctx context.Context, userID string, group *Group, profile UserLevelProfile, at time.Time) (UserRatePlan, error) {
 	if group == nil {
 		return UserRatePlan{}, ErrGroupNotFound
@@ -562,10 +572,10 @@ func (s *UserLevelService) resolveGroupPlan(ctx context.Context, userID string, 
 	if math.IsNaN(selectedBase) || math.IsInf(selectedBase, 0) || selectedBase < 0 {
 		return UserRatePlan{}, errors.New("effective rate multiplier is invalid")
 	}
-	// Dynamic rules are discounts on top of the static group*user multiplier.
+	// The static rate remains the fallback for the uncovered share of a request.
 	// A rule is eligible only while its absolute window is active, its rolling
 	// spend threshold is met, and its independent per-user quota has remaining
-	// capacity. Overlapping eligible rules resolve to the lowest coefficient.
+	// capacity. Compare final rates since only some rules stack the user multiplier.
 	candidates := make([]DynamicRateCandidate, 0)
 	keys := make([]DynamicRateUsageKey, 0)
 	for _, rule := range group.DynamicRateRules {
@@ -577,13 +587,13 @@ func (s *UserLevelService) resolveGroupPlan(ctx context.Context, userID string, 
 		if coefficient == 0 {
 			coefficient = rule.Multiplier
 		}
-		if !finitePositive(coefficient) || coefficient < 0.01 || coefficient > 1 {
+		if !finitePositive(coefficient) || coefficient < 0.01 || coefficient >= 1 {
 			continue
 		}
 		keys = append(keys, DynamicRateUsageKey{RuleID: rule.ID, QuotaKey: quotaKey})
 		candidates = append(candidates, DynamicRateCandidate{
 			RuleID: rule.ID, RuleName: rule.Name, StartAt: rule.StartAt, EndAt: rule.EndAt,
-			QuotaKey: quotaKey, Multiplier: coefficient, DiscountCoefficient: coefficient,
+			QuotaKey: quotaKey, Multiplier: coefficient, DiscountCoefficient: coefficient, ApplyUserMultiplier: rule.ApplyUserMultiplier,
 			PersonalQuotaAmount: dynamicRatePersonalQuotaAmount(rule),
 		})
 	}
@@ -607,13 +617,16 @@ func (s *UserLevelService) resolveGroupPlan(ctx context.Context, userID string, 
 	effectiveMultiplier := selectedBase
 	if len(candidates) > 0 {
 		sort.SliceStable(candidates, func(i, j int) bool {
-			if candidates[i].DiscountCoefficient != candidates[j].DiscountCoefficient {
-				return candidates[i].DiscountCoefficient < candidates[j].DiscountCoefficient
+			left := dynamicUserRate(candidates[i].DiscountCoefficient, candidates[i].ApplyUserMultiplier, userMultiplier)
+			right := dynamicUserRate(candidates[j].DiscountCoefficient, candidates[j].ApplyUserMultiplier, userMultiplier)
+			if left != right {
+				return left < right
 			}
 			return candidates[i].RuleID < candidates[j].RuleID
 		})
 		selectedRuleID = candidates[0].RuleID
-		effectiveMultiplier = selectedBase * candidates[0].DiscountCoefficient
+		winner := candidates[0]
+		effectiveMultiplier = groupMultiplier * dynamicUserRate(winner.DiscountCoefficient, winner.ApplyUserMultiplier, userMultiplier)
 	}
 	return UserRatePlan{
 		GroupID: group.ID, UserLevel: profile.Level, Usage7d: profile.Usage7d,
@@ -802,11 +815,10 @@ func (s *UserLevelService) RankGroups(ctx context.Context, userID string, groupI
 	return ranked, nil
 }
 
-// ListActiveDynamicRateOffers includes active discounts even when the caller
-// cannot participate. Available group IDs only grant eligibility, not visibility.
+// ListActiveDynamicRateOffers uses the caller’s available groups as an allowlist.
 func (s *UserLevelService) ListActiveDynamicRateOffers(ctx context.Context, userID string, groupIDs []string, at time.Time) ([]DynamicRateOffer, error) {
 	offers := make([]DynamicRateOffer, 0)
-	if s == nil || s.groupRepo == nil || s.repo == nil || strings.TrimSpace(userID) == "" {
+	if s == nil || s.groupRepo == nil || s.repo == nil || strings.TrimSpace(userID) == "" || len(groupIDs) == 0 {
 		return offers, nil
 	}
 	if at.IsZero() {
@@ -827,12 +839,18 @@ func (s *UserLevelService) ListActiveDynamicRateOffers(ctx context.Context, user
 		}
 		profile = buildUserLevelProfile(userID, nil, spends[userID], at)
 	}
+	userMultiplier := 1.0
+	if profile.UserLevelMultiplier != nil {
+		userMultiplier = *profile.UserLevelMultiplier
+	}
 	available := make(map[string]bool, len(groupIDs))
 	for _, id := range groupIDs {
-		available[strings.TrimSpace(id)] = true
+		if id = strings.TrimSpace(id); id != "" {
+			available[id] = true
+		}
 	}
 	for _, group := range groups {
-		if !group.IsActive() {
+		if !group.IsActive() || !available[group.ID] {
 			continue
 		}
 		candidates := make([]DynamicRateOffer, 0)
@@ -850,7 +868,7 @@ func (s *UserLevelService) ListActiveDynamicRateOffers(ctx context.Context, user
 			keys = append(keys, DynamicRateUsageKey{RuleID: rule.ID, QuotaKey: quotaKey})
 			candidates = append(candidates, DynamicRateOffer{
 				GroupID: group.ID, GroupName: group.Name, RuleID: rule.ID, RuleName: rule.Name,
-				StartAt: start, EndAt: end, DiscountCoefficient: coefficient,
+				StartAt: start, EndAt: end, DiscountCoefficient: coefficient, ApplyUserMultiplier: rule.ApplyUserMultiplier,
 				ActivationSpend: rule.ActivationSpend, Usage7d: profile.Usage7d,
 				PersonalQuotaAmount: dynamicRatePersonalQuotaAmount(rule),
 			})
@@ -858,31 +876,26 @@ func (s *UserLevelService) ListActiveDynamicRateOffers(ctx context.Context, user
 		if len(candidates) == 0 {
 			continue
 		}
+		groupStatus := "participating"
+		if group.IsSubscriptionType() {
+			if s.subRepo == nil {
+				continue
+			}
+			sub, err := s.subRepo.GetActiveByUserIDAndGroupID(ctx, userID, group.ID)
+			if err != nil && !errors.Is(err, ErrSubscriptionNotFound) {
+				return nil, err
+			}
+			if err != nil || sub == nil || !sub.IsActive() {
+				continue
+			}
+			daily, weekly, monthly := sub.CheckAllLimits(&group, 0)
+			if !daily || !weekly || !monthly {
+				groupStatus = "subscription_limited"
+			}
+		}
 		used, err := s.repo.GetDynamicRateUsage(ctx, userID, group.ID, keys)
 		if err != nil {
 			return nil, err
-		}
-		groupStatus := "participating"
-		if !available[group.ID] {
-			groupStatus = "group_unavailable"
-			if group.IsSubscriptionType() {
-				groupStatus = "subscription_required"
-			}
-		} else if group.IsSubscriptionType() {
-			groupStatus = "subscription_required"
-			if s.subRepo != nil {
-				sub, err := s.subRepo.GetActiveByUserIDAndGroupID(ctx, userID, group.ID)
-				if err != nil && !errors.Is(err, ErrSubscriptionNotFound) {
-					return nil, err
-				}
-				if err == nil && sub != nil && sub.IsActive() {
-					groupStatus = "participating"
-					daily, weekly, monthly := sub.CheckAllLimits(&group, 0)
-					if !daily || !weekly || !monthly {
-						groupStatus = "subscription_limited"
-					}
-				}
-			}
 		}
 		for i := range candidates {
 			candidate := &candidates[i]
@@ -900,14 +913,16 @@ func (s *UserLevelService) ListActiveDynamicRateOffers(ctx context.Context, user
 				candidate.Status = "quota_exhausted"
 			}
 		}
-		// Match billing's lowest eligible coefficient and rule-ID tie break.
+		// Match billing's lowest eligible rate and rule-ID tie break.
 		sort.SliceStable(candidates, func(i, j int) bool {
 			iEligible, jEligible := candidates[i].Status == "participating", candidates[j].Status == "participating"
 			if iEligible != jEligible {
 				return iEligible
 			}
-			if candidates[i].DiscountCoefficient != candidates[j].DiscountCoefficient {
-				return candidates[i].DiscountCoefficient < candidates[j].DiscountCoefficient
+			left := dynamicUserRate(candidates[i].DiscountCoefficient, candidates[i].ApplyUserMultiplier, userMultiplier)
+			right := dynamicUserRate(candidates[j].DiscountCoefficient, candidates[j].ApplyUserMultiplier, userMultiplier)
+			if left != right {
+				return left < right
 			}
 			return candidates[i].RuleID < candidates[j].RuleID
 		})
