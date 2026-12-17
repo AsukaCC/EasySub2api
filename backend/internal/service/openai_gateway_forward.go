@@ -1174,7 +1174,11 @@ func (s *OpenAIGatewayService) buildUpstreamRequest(ctx context.Context, c *gin.
 		return nil, convergenceErr
 	}
 	body = converged
-	projected, _, projectionErr := applyCodexAccountIdentityClientMetadataRaw(body, codexAccountIdentitySource(c, account), "")
+	sessionHint := strings.TrimSpace(promptCacheKey)
+	if sessionHint == "" {
+		sessionHint = codexAccountIdentityRequestSessionHint(c, "")
+	}
+	projected, _, projectionErr := applyCodexAccountIdentityClientMetadataRawWithSessionHint(body, codexAccountIdentitySource(c, account), "", sessionHint)
 	if projectionErr != nil {
 		return nil, projectionErr
 	}
@@ -1255,8 +1259,10 @@ func (s *OpenAIGatewayService) buildUpstreamRequest(ctx context.Context, c *gin.
 		compatMessagesBridge := isBridgeRequest
 		// 清除客户端透传的 session 头，后续用隔离后的值重新设置，防止跨用户会话碰撞。
 		clientConversationID := strings.TrimSpace(req.Header.Get("conversation_id"))
+		clientHyphenSessionID := strings.TrimSpace(req.Header.Get("session-id"))
 		req.Header.Del("conversation_id")
 		req.Header.Del("session_id")
+		req.Header.Del("session-id")
 
 		if compatMessagesBridge {
 			// Compatibility bridges intentionally omit Codex originator negotiation.
@@ -1278,9 +1284,15 @@ func (s *OpenAIGatewayService) buildUpstreamRequest(ctx context.Context, c *gin.
 		if promptCacheKey != "" {
 			isolated := promptCacheKey
 			req.Header.Set("session_id", isolated)
+			if !compatMessagesBridge && clientHyphenSessionID != "" {
+				req.Header.Set("session-id", isolated)
+			}
 			if !compatMessagesBridge || clientConversationID != "" {
 				req.Header.Set("conversation_id", isolated)
 			}
+		} else if clientHyphenSessionID != "" && !isOpenAIResponsesCompactPath(c) {
+			req.Header.Set("session_id", clientHyphenSessionID)
+			req.Header.Set("session-id", clientHyphenSessionID)
 		}
 	} else if isOpenAIResponsesCompactPath(c) {
 		// compact 上游是 unary JSON 协议：API-key 账号也显式声明 Accept，

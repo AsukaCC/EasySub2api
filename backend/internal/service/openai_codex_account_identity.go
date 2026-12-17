@@ -105,11 +105,37 @@ func isolateOpenAIUpstreamSessionID(apiKeyID string, account *Account, raw strin
 	return scopeCodexAccountIdentityValue(account, "", "session", raw)
 }
 
+func splitCodexWindowID(raw string) (base, suffix string, ok bool) {
+	idx := strings.LastIndexByte(raw, ':')
+	if idx <= 0 || idx >= len(raw)-1 {
+		return "", "", false
+	}
+	suffix = raw[idx+1:]
+	for i := 0; i < len(suffix); i++ {
+		if suffix[i] < '0' || suffix[i] > '9' {
+			return "", "", false
+		}
+	}
+	return raw[:idx], suffix, true
+}
+
 func scopeCodexAccountIdentityValue(account *Account, apiKeyID string, kind, raw string) string {
 	raw = strings.TrimSpace(raw)
 	namespace := codexAccountIdentityNamespace(account)
 	if raw == "" || namespace == "" {
 		return raw
+	}
+	if kind == "window" {
+		if base, suffix, ok := splitCodexWindowID(raw); ok {
+			scopedBase := deriveStableUUIDv4(fmt.Sprintf(
+				"sub2api:codex-account-identity:%s:account:%s:kind:%s:value:%s",
+				codexAccountIdentityNamespaceVersion,
+				namespace,
+				"thread",
+				base,
+			))
+			return scopedBase + ":" + suffix
+		}
 	}
 	return deriveStableUUIDv4(fmt.Sprintf(
 		"sub2api:codex-account-identity:%s:account:%s:kind:%s:value:%s",
@@ -209,10 +235,29 @@ func applyCodexAccountIdentityClientMetadataMap(requestBody map[string]any, acco
 	return changed
 }
 
+// codexAccountIdentityRequestSessionHint returns the effective raw session ID
+// that HTTP request builders will place in session_id/conversation_id headers,
+// so prompt_cache_key stays projected in the same "session" namespace when it
+// matches the request session even if client_metadata.session_id is omitted.
+func codexAccountIdentityRequestSessionHint(c *gin.Context, fallbackSessionID string) string {
+	if c != nil && c.Request != nil {
+		for _, key := range []string{"session_id", "session-id", "conversation_id"} {
+			if raw := strings.TrimSpace(c.Request.Header.Get(key)); raw != "" {
+				return raw
+			}
+		}
+	}
+	return strings.TrimSpace(fallbackSessionID)
+}
+
 // applyCodexAccountIdentityClientMetadataRaw scopes only the small identity
 // subobjects with gjson/sjson. The passthrough hot path never unmarshals the
 // potentially multi-megabyte request body.
 func applyCodexAccountIdentityClientMetadataRaw(body []byte, account *Account, apiKeyID string) ([]byte, bool, error) {
+	return applyCodexAccountIdentityClientMetadataRawWithSessionHint(body, account, apiKeyID, "")
+}
+
+func applyCodexAccountIdentityClientMetadataRawWithSessionHint(body []byte, account *Account, apiKeyID, sessionHint string) ([]byte, bool, error) {
 	if len(body) == 0 || codexAccountIdentityNamespace(account) == "" {
 		return body, false, nil
 	}
@@ -250,7 +295,10 @@ func applyCodexAccountIdentityClientMetadataRaw(body []byte, account *Account, a
 	if promptCacheKey := gjson.GetBytes(body, "prompt_cache_key"); promptCacheKey.Type == gjson.String && strings.TrimSpace(promptCacheKey.String()) != "" {
 		raw := promptCacheKey.String()
 		kind := "prompt-cache"
-		if strings.TrimSpace(originalBodySessionID) != "" && raw == originalBodySessionID {
+		trimmedBodySessionID := strings.TrimSpace(originalBodySessionID)
+		trimmedSessionHint := strings.TrimSpace(sessionHint)
+		if (trimmedBodySessionID != "" && raw == trimmedBodySessionID) ||
+			(trimmedSessionHint != "" && raw == trimmedSessionHint) {
 			kind = "session"
 		}
 		scoped := scopeCodexAccountIdentityValue(account, apiKeyID, kind, raw)

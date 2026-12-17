@@ -1061,6 +1061,7 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 					if rewritten, changed := sanitizeOpenAICapacityShedErrorCodeForClient(clientMessage); changed {
 						clientMessage = rewritten
 					}
+					logOpenAISafetyReviewDetailsIfPresent(ctx, account, "ws_ingress", "", eventType, clientMessage)
 					if stripped, ok := stripOpenAISafetyReviewDetailsForClient(clientMessage); ok {
 						clientMessage = stripped
 					}

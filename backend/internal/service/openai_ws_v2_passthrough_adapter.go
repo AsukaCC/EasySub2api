@@ -664,6 +664,7 @@ func (c *openAIWSClientFrameConn) WriteFrame(ctx context.Context, msgType coderw
 		if normalized, changed := normalizeCompletedImageGenerationStatus(payload); changed {
 			payload = normalized
 		}
+		logOpenAISafetyReviewDetailsIfPresent(ctx, nil, "ws_v2_passthrough", "", gjson.GetBytes(payload, "type").String(), payload)
 		if stripped, ok := stripOpenAISafetyReviewDetailsForClient(payload); ok {
 			payload = stripped
 		}

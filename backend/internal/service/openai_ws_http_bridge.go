@@ -520,6 +520,7 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 			if rewritten, changed := sanitizeOpenAICapacityShedErrorCodeForClient(clientMessage); changed {
 				clientMessage = rewritten
 			}
+			logOpenAISafetyReviewDetailsIfPresent(ctx, account, "ws_http_bridge", "", eventType, clientMessage)
 			if stripped, ok := stripOpenAISafetyReviewDetailsForClient(clientMessage); ok {
 				clientMessage = stripped
 			}

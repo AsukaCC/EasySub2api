@@ -473,6 +473,7 @@ func (s *OpenAIGatewayService) forwardOpenAIWSV2(
 		if clientDisconnected {
 			return
 		}
+		logOpenAISafetyReviewDetailsIfPresent(ctx, account, "ws_v2_stream", "", gjson.GetBytes(message, "type").String(), message)
 		if stripped, ok := stripOpenAISafetyReviewDetailsForClient(message); ok {
 			message = stripped
 		}
@@ -810,6 +811,7 @@ readLoop:
 			responseID = strings.TrimSpace(gjson.GetBytes(finalResponse, "id").String())
 		}
 
+		logOpenAISafetyReviewDetailsIfPresent(ctx, account, "ws_v2_final", "", "response.failed", finalResponse)
 		c.Data(http.StatusOK, "application/json", stripOpenAISafetyReviewDetailsFromFailedResponseForClient(finalResponse))
 	} else {
 		flushStreamWriter(true)

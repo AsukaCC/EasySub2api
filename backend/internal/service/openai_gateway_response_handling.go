@@ -19,6 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
+	"go.uber.org/zap"
 )
 
 // openaiStreamingResult streaming response result
@@ -385,6 +386,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 			return resultWithUsage(), fmt.Errorf("stream usage incomplete: missing terminal event")
 		}
 		if sawFailedEvent {
+			logOpenAIUpstreamResponseFailed(ctx, account, "http_stream", upstreamRequestID, failedMessage, failedPayload)
 			return resultWithUsage(), wrapOpenAICapacityShedStreamError(
 				fmt.Errorf("upstream response failed: %s", failedMessage),
 				failedMessage,
@@ -626,6 +628,9 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 				data = string(restoredData)
 				line = "data: " + data
 				eventType = strings.TrimSpace(gjson.GetBytes(dataBytes, "type").String())
+			}
+			if eventType == "response.failed" || eventType == "error" {
+				logOpenAISafetyReviewDetailsIfPresent(ctx, account, "http_stream", upstreamRequestID, eventType, dataBytes)
 			}
 			if sanitizedData, sanitized := sanitizeOpenAIResponseFailedEventForClient(
 				dataBytes,
@@ -1455,6 +1460,7 @@ func (s *OpenAIGatewayService) handleNonStreamingResponse(ctx context.Context, r
 		}
 	}
 
+	logOpenAISafetyReviewDetailsIfPresent(ctx, account, "http_non_stream", resp.Header.Get("x-request-id"), "response.failed", body)
 	body = stripOpenAISafetyReviewDetailsFromFailedResponseForClient(body)
 	if !writeOpenAICompactSSEBridge(c, resp.StatusCode, body) {
 		c.Data(resp.StatusCode, contentType, ensureOpenAIResponseObjectCreatedAt(body))
@@ -1562,6 +1568,11 @@ func (s *OpenAIGatewayService) handleSSEToJSON(resp *http.Response, c *gin.Conte
 			contentType = "text/event-stream"
 		}
 	}
+	var sseCtx context.Context
+	if c != nil && c.Request != nil {
+		sseCtx = c.Request.Context()
+	}
+	logOpenAISafetyReviewDetailsIfPresent(sseCtx, account, "http_sse_to_json", resp.Header.Get("x-request-id"), "response.failed", body)
 	body = stripOpenAISafetyReviewDetailsFromFailedResponseForClient(body)
 	if !writeOpenAICompactSSEBridge(c, resp.StatusCode, body) {
 		c.Data(resp.StatusCode, contentType, ensureOpenAIResponseObjectCreatedAt(body))
@@ -1610,6 +1621,108 @@ func extractOpenAISSEErrorMessage(payload []byte) string {
 }
 
 var openAISafetyReviewDetailPaths = []string{"response.error.misalignment", "error.misalignment"}
+
+const openAISafetyReviewLogMaxBytes = 2048
+
+func extractOpenAISafetyReviewDetailsRaw(payload []byte) string {
+	if !bytes.Contains(payload, []byte("misalignment")) {
+		return ""
+	}
+	for _, p := range openAISafetyReviewDetailPaths {
+		res := gjson.GetBytes(payload, p)
+		if res.Exists() && res.Type != gjson.Null {
+			if raw := strings.TrimSpace(res.Raw); raw != "" {
+				return raw
+			}
+		}
+	}
+	return ""
+}
+
+func extractOpenAISSEErrorCode(payload []byte) string {
+	if len(payload) == 0 {
+		return ""
+	}
+	for _, p := range []string{"response.error.code", "error.code", "code"} {
+		if code := strings.TrimSpace(gjson.GetBytes(payload, p).String()); code != "" {
+			return code
+		}
+	}
+	return ""
+}
+
+// logOpenAISafetyReviewDetailsIfPresent logs the upstream safety-review
+// misalignment detail server-side before it is stripped from client responses.
+// Fast-paths when no misalignment token appears in payload.
+func logOpenAISafetyReviewDetailsIfPresent(
+	ctx context.Context,
+	account *Account,
+	path string,
+	upstreamRequestID string,
+	eventType string,
+	payload []byte,
+) {
+	rawDetail := extractOpenAISafetyReviewDetailsRaw(payload)
+	if rawDetail == "" {
+		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	accountID := ""
+	accountName := ""
+	if account != nil {
+		accountID = account.ID
+		accountName = strings.TrimSpace(account.Name)
+	}
+	logger.FromContext(ctx).With(
+		zap.String("component", "service.openai_gateway"),
+		zap.String("path", path),
+		zap.String("account_id", accountID),
+		zap.String("account_name", accountName),
+		zap.String("upstream_request_id", strings.TrimSpace(upstreamRequestID)),
+		zap.String("event_type", strings.TrimSpace(eventType)),
+		zap.String("error_code", extractOpenAISSEErrorCode(payload)),
+		zap.String("error_message", extractOpenAISSEErrorMessage(payload)),
+		zap.String("misalignment", truncateString(rawDetail, openAISafetyReviewLogMaxBytes)),
+	).Warn("openai.upstream_safety_review_stripped")
+}
+
+// logOpenAIUpstreamResponseFailed records structured correlation fields
+// (account_id, upstream_request_id, error_code, error_message, misalignment)
+// whenever an SSE stream terminates with response.failed so operators can trace
+// client x-request-id values even when HTTP 200 prevents ops_error_logs writes.
+func logOpenAIUpstreamResponseFailed(
+	ctx context.Context,
+	account *Account,
+	path string,
+	upstreamRequestID string,
+	failedMessage string,
+	failedPayload []byte,
+) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	accountID := ""
+	accountName := ""
+	if account != nil {
+		accountID = account.ID
+		accountName = strings.TrimSpace(account.Name)
+	}
+	fields := []zap.Field{
+		zap.String("component", "service.openai_gateway"),
+		zap.String("path", path),
+		zap.String("account_id", accountID),
+		zap.String("account_name", accountName),
+		zap.String("upstream_request_id", strings.TrimSpace(upstreamRequestID)),
+		zap.String("error_code", extractOpenAISSEErrorCode(failedPayload)),
+		zap.String("error_message", strings.TrimSpace(failedMessage)),
+	}
+	if rawDetail := extractOpenAISafetyReviewDetailsRaw(failedPayload); rawDetail != "" {
+		fields = append(fields, zap.String("misalignment", truncateString(rawDetail, openAISafetyReviewLogMaxBytes)))
+	}
+	logger.FromContext(ctx).With(fields...).Warn("openai.upstream_response_failed")
+}
 
 // stripOpenAISafetyReviewDetailsForClient removes the upstream safety-review body
 // from a client-visible response.failed / error event. A shared OAuth account can

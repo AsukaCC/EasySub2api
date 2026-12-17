@@ -273,6 +273,7 @@ type codexFingerprintIDs struct {
 	turnStartedAtUnixMs           int64
 	originalBodySessionID         string
 	originalBodySessionIDCaptured bool
+	bodyApplied                   bool
 }
 
 // resolveCodexFingerprintIDs 按收敛模式计算出站 ID 集合。
@@ -431,6 +432,7 @@ func applyCodexFingerprintClientMetadata(reqBody map[string]any, ids *codexFinge
 	if applyCodexFingerprintPromptCacheKey(reqBody, ids) {
 		modified = true
 	}
+	ids.bodyApplied = true
 	return modified
 }
 
@@ -578,6 +580,7 @@ func applyCodexFingerprintClientMetadataRaw(body []byte, ids *codexFingerprintID
 		next = rewritten
 		modified = true
 	}
+	ids.bodyApplied = true
 	return next, modified, nil
 }
 

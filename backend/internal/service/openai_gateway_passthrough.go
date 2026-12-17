@@ -488,7 +488,8 @@ func (s *OpenAIGatewayService) buildUpstreamRequestOpenAIPassthrough(
 		return nil, convergenceErr
 	}
 	body = converged
-	projected, _, projectionErr := applyCodexAccountIdentityClientMetadataRaw(body, codexAccountIdentitySource(c, account), "")
+	sessionHint := codexAccountIdentityRequestSessionHint(c, rawPromptCacheKey)
+	projected, _, projectionErr := applyCodexAccountIdentityClientMetadataRawWithSessionHint(body, codexAccountIdentitySource(c, account), "", sessionHint)
 	if projectionErr != nil {
 		return nil, projectionErr
 	}
@@ -565,6 +566,10 @@ func (s *OpenAIGatewayService) buildUpstreamRequestOpenAIPassthrough(
 		}
 		// 先保存客户端原始值，再做 compact 补充，避免后续统一隔离时读到已处理的值。
 		clientSessionID := strings.TrimSpace(req.Header.Get("session_id"))
+		clientHyphenSessionID := strings.TrimSpace(req.Header.Get("session-id"))
+		if clientSessionID == "" {
+			clientSessionID = clientHyphenSessionID
+		}
 		clientConversationID := strings.TrimSpace(req.Header.Get("conversation_id"))
 		if isOpenAIResponsesCompactPath(c) {
 			req.Header.Set("accept", "application/json")
@@ -589,6 +594,9 @@ func (s *OpenAIGatewayService) buildUpstreamRequestOpenAIPassthrough(
 		}
 		if clientSessionID != "" {
 			req.Header.Set("session_id", clientSessionID)
+			if clientHyphenSessionID != "" {
+				req.Header.Set("session-id", clientSessionID)
+			}
 		}
 		if clientConversationID != "" {
 			req.Header.Set("conversation_id", clientConversationID)
@@ -1958,6 +1966,9 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 				responseID = extractOpenAIResponseIDFromJSONBytes(dataBytes)
 			}
 			imageCounter.AddSSEData(dataBytes)
+			if eventType == "response.failed" || eventType == "error" {
+				logOpenAISafetyReviewDetailsIfPresent(ctx, account, "http_passthrough_stream", upstreamRequestID, eventType, dataBytes)
+			}
 			if sanitizedData, sanitized := sanitizeOpenAIResponseFailedEventForClient(
 				dataBytes,
 				eventType,
@@ -2018,6 +2029,7 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 			return resultWithUsage(), nil
 		}
 		if sawFailedEvent {
+			logOpenAIUpstreamResponseFailed(ctx, account, "http_passthrough_stream", upstreamRequestID, failedMessage, failedPayload)
 			return resultWithUsage(), wrapOpenAICapacityShedStreamError(
 				fmt.Errorf("upstream response failed: %s", failedMessage),
 				failedMessage,
@@ -2052,6 +2064,7 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 		return resultWithUsage(), fmt.Errorf("stream read error: %w", err)
 	}
 	if sawFailedEvent {
+		logOpenAIUpstreamResponseFailed(ctx, account, "http_passthrough_stream", upstreamRequestID, failedMessage, failedPayload)
 		return resultWithUsage(), wrapOpenAICapacityShedStreamError(
 			fmt.Errorf("upstream response failed: %s", failedMessage),
 			failedMessage,
@@ -2151,6 +2164,7 @@ func (s *OpenAIGatewayService) handleNonStreamingResponsePassthrough(
 		}
 	}
 	body = restoreOpenAIResponsesInstructionsEchoInResponse(c, body)
+	logOpenAISafetyReviewDetailsIfPresent(ctx, account, "http_passthrough_non_stream", resp.Header.Get("x-request-id"), "response.failed", body)
 	body = stripOpenAISafetyReviewDetailsFromFailedResponseForClient(body)
 	if !writeOpenAICompactSSEBridge(c, resp.StatusCode, body) {
 		c.Data(resp.StatusCode, contentType, ensureOpenAIResponseObjectCreatedAt(body))
@@ -2238,6 +2252,11 @@ func (s *OpenAIGatewayService) handlePassthroughSSEToJSON(resp *http.Response, c
 		}
 	}
 	body = restoreOpenAIResponsesInstructionsEchoInResponse(c, body)
+	var sseCtx context.Context
+	if c != nil && c.Request != nil {
+		sseCtx = c.Request.Context()
+	}
+	logOpenAISafetyReviewDetailsIfPresent(sseCtx, account, "http_passthrough_sse_to_json", resp.Header.Get("x-request-id"), "response.failed", body)
 	body = stripOpenAISafetyReviewDetailsFromFailedResponseForClient(body)
 	if !writeOpenAICompactSSEBridge(c, resp.StatusCode, body) {
 		c.Data(resp.StatusCode, contentType, ensureOpenAIResponseObjectCreatedAt(body))

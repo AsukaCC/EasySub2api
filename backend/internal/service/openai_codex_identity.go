@@ -316,10 +316,26 @@ func applySimulatedCodexExecHeaders(h http.Header, body []byte, compact bool) {
 	h.Del("OpenAI-Beta")
 	sessionID := codexExecSessionID(h)
 	if sessionID != "" {
+		threadID := sessionID
+		windowID := ""
+		if existingMeta := strings.TrimSpace(h.Get("x-codex-turn-metadata")); existingMeta != "" {
+			if metaThread := strings.TrimSpace(gjson.Get(existingMeta, "thread_id").String()); metaThread != "" {
+				threadID = metaThread
+			}
+			if metaWindow := strings.TrimSpace(gjson.Get(existingMeta, "window_id").String()); metaWindow != "" {
+				windowID = metaWindow
+			}
+		}
+		if existingThread := strings.TrimSpace(h.Get("thread-id")); existingThread != "" {
+			threadID = existingThread
+		}
+		if windowID == "" {
+			windowID = threadID + ":0"
+		}
 		setHeaderIfEmpty(h, "session-id", sessionID)
-		setHeaderIfEmpty(h, "thread-id", sessionID)
-		setHeaderIfEmpty(h, "x-client-request-id", sessionID)
-		setHeaderIfEmpty(h, "x-codex-window-id", sessionID+":0")
+		setHeaderIfEmpty(h, "thread-id", threadID)
+		setHeaderIfEmpty(h, "x-client-request-id", threadID)
+		setHeaderIfEmpty(h, "x-codex-window-id", windowID)
 		if strings.TrimSpace(h.Get("x-codex-turn-metadata")) == "" {
 			if raw := simulatedCodexTurnMetadata(sessionID, body); raw != "" {
 				h.Set("x-codex-turn-metadata", raw)

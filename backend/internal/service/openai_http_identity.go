@@ -10,6 +10,9 @@ func prepareCodexHTTPIdentityBody(c *gin.Context, account *Account, body []byte)
 		return body, nil
 	}
 	ids := stagedCodexFingerprintIDs(c, account)
+	if ids != nil && ids.bodyApplied {
+		return body, nil
+	}
 	if ids == nil {
 		var headers http.Header
 		if c != nil && c.Request != nil {
